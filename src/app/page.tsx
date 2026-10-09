@@ -1,69 +1,114 @@
-import Image from "next/image";
+// src/app/page.tsx
+"use client";
+
+import LandingNavbar from "@/components/landing/LandingNavbar";
+import ScrollGlobe from "@/components/landing/ScrollGlobe";
+import LandingCapabilities from "@/components/landing/LandingCapabilities";
+import Starfield from "@/components/ui/Starfield";
+
+const tectraSections = [
+  {
+    id: "hero",
+    badge: "01 // OBSERVATORY",
+    title: "Seeing through the\u00A0crust.",
+    subtitle: "Dancing with the\u00A0SARs.",
+    description:
+      "Raw Synthetic Aperture Radar from orbit is dense, complex, and opaque to non-specialists. TECTRA translates petabytes of NASA–ISRO NISAR L-band microwave phase cycles into an intuitive, millimeter-scale tectonic observatory.",
+    align: "left" as const,
+    actions: [
+      { label: "Launch Workbench", variant: "primary" as const, href: "/workbench" },
+      { label: "Capabilities", variant: "secondary" as const, href: "/capabilities" },
+    ],
+  },
+  {
+    id: "canopy",
+    badge: "02 // L-BAND MICROWAVE PHYSICS",
+    title: "Piercing the",
+    subtitle: "Subtropical\u00A0Jungle",
+    description:
+      "Optical satellites only photograph leaf tops. High-frequency C-band radar scatters in wet foliage. NISAR's 24.0 cm L-band microwaves slice through dense Meghalaya forests to measure bedrock motion directly.",
+    align: "center" as const,
+    features: [
+      {
+        title: "True Bedrock Reflection",
+        description:
+          "Longer 24 cm wavelength avoids volume scattering inside forest canopy",
+      },
+      {
+        title: "High Interferometric Coherence",
+        description:
+          "Maintains temporal phase correlation (γ > 0.78) across monsoon seasons",
+      },
+    ],
+  },
+  {
+    id: "insar",
+    badge: "03 // GEODETIC INTERFEROMETRY",
+    title: "Millimeter Fault",
+    subtitle: "Deformation\u00A0Tracking",
+    description:
+      "When the ground shifts, the radar wave's return path changes by fractions of a wavelength. TECTRA extracts continuous shear strain gradients across the Kopili Fault Zone and Dauki Thrust.",
+    align: "left" as const,
+    features: [
+      {
+        title: "12-Day Orbital Repeat",
+        description:
+          "Constant baseline monitoring over the Assam-Meghalaya seismic gap",
+      },
+      {
+        title: "Okada Fault Inversion",
+        description:
+          "Maps 2D surface Line-of-Sight fringes down to 14.8 km locked hypocenters",
+      },
+    ],
+  },
+  {
+    id: "ai-geodesy",
+    badge: "04 // AUTONOMOUS CONSENSUS",
+    title: "Dual AI & GNSS",
+    subtitle: "Pre-Seismic\u00A0Intelligence",
+    description:
+      "TECTRA V5 (NISAR) and V4 (Sentinel-1) engines run continuous cross-attention inference against 16 permanent ground GPS stations, predicting crustal Time-To-Failure horizons.",
+    align: "center" as const,
+    actions: [
+      {
+        label: "Explore Interactive Workbench",
+        variant: "primary" as const,
+        href: "/workbench",
+      },
+    ],
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <div className="relative min-h-screen bg-[#030508] text-[#E2E8F0] selection:bg-[#FF2A36] selection:text-white flex flex-col font-sans overflow-x-hidden">
+      {/* 1. Deep Space Starfield Canvas */}
+      <Starfield />
+
+      {/* 2. Specular Liquid Glass Floating Dock */}
+      <LandingNavbar />
+
+      {/* 3. Narrative Sections & Earth Choreography */}
+      <main className="flex-1 relative z-10">
+        <ScrollGlobe sections={tectraSections} />
+        <LandingCapabilities />
       </main>
+
+      {/* 4. Frosted Mission Control Footer */}
+      <footer className="relative z-10 border-t border-[#192233]/60 py-8 px-6 bg-[#030508]/85 backdrop-blur-md font-mono text-xs text-[#8A99AD]">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+            <span className="text-white font-bold tracking-wider">TECTRA</span>
+            <span className="text-white/20">&mdash;</span>
+            <span>NASA Space Apps 2026</span>
+          </div>
+          <div className="text-[11px] text-[#8A99AD] tracking-wide">
+            NISAR L-Band &amp; Sentinel-1 C-Band Geodetic Observatory
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
