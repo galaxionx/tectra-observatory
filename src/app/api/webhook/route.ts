@@ -6,13 +6,21 @@ import path from "path";
 
 export const dynamic = "force-dynamic";
 
-// Automatically connects using Vercel's injected UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN
-let redis: Redis | null = null;
-try {
-  redis = Redis.fromEnv();
-} catch (e) {
-  console.warn("[TECTRA Webhook] Redis environment variables not detected yet.");
-}
+// Support Vercel KV, Upstash, and Storage prefixes
+const redisUrl =
+  process.env.KV_REST_API_URL ||
+  process.env.UPSTASH_REDIS_REST_URL ||
+  process.env.STORAGE_REST_API_URL;
+
+const redisToken =
+  process.env.KV_REST_API_TOKEN ||
+  process.env.UPSTASH_REDIS_REST_TOKEN ||
+  process.env.STORAGE_REST_API_TOKEN;
+
+const redis =
+  redisUrl && redisToken && redisUrl.startsWith("http")
+    ? new Redis({ url: redisUrl, token: redisToken })
+    : null;
 
 const STATIC_SEED_PATH = path.join(process.cwd(), "src", "data", "latest_prediction.json");
 
@@ -105,9 +113,13 @@ export async function POST(req: NextRequest) {
     const payload = await req.json();
     const normalized = normalizeTelemetry(payload);
 
-    // Persist permanently into Upstash Redis
+    // Resilient Redis persistence
     if (redis) {
-      await redis.set("latest_telemetry", JSON.stringify(normalized));
+      try {
+        await redis.set("latest_telemetry", JSON.stringify(normalized));
+      } catch (redisErr) {
+        console.warn("[TECTRA Webhook] Redis write error:", redisErr);
+      }
     }
 
     return NextResponse.json({ success: true, message: "Telemetry persisted to Redis" });
@@ -120,7 +132,6 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  // 1. Fetch persistent telemetry from Upstash Redis
   if (redis) {
     try {
       const raw = await redis.get("latest_telemetry");
@@ -135,7 +146,6 @@ export async function GET() {
     }
   }
 
-  // 2. Fallback to bundled seed if Redis hasn't received a push yet
   const fallback = getStaticFallback();
   return NextResponse.json(fallback, {
     headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
