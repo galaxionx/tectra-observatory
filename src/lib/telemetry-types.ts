@@ -27,6 +27,54 @@ export interface SeismicEvent {
   place: string;
   source: "NCS-India" | "EMSC" | "USGS" | string;
   timeUtc: string;
+  lat?: number;
+  lon?: number;
+}
+
+export interface OefHorizonForecast {
+  probPct: number;
+  expectedCount: number;
+}
+
+export interface OefForecast {
+  modelVersion: string;
+  m3_24h: OefHorizonForecast;
+  m3_7d: OefHorizonForecast;
+  m4_7d: OefHorizonForecast;
+  m5_30d: OefHorizonForecast;
+  bPositive: number | null;
+  dcfsTotalKpa: number;
+  dcfsShallowKpa: number;
+  nLoadingEvents: number;
+  shallowCount14d: number;
+  deepCount14d: number;
+  trailingM3PerDay: number;
+  trailingM4PerWeek: number;
+  updatedAtUtc: string;
+}
+
+export interface TelemetryHistoryPoint {
+  tsUtc: string;
+  macroProbability: number;
+  orbitalProbability: number;
+  stressModPct: number;
+  pM3_24h: number;
+  pM4_7d: number;
+  events48h: number;
+  benioffV6: number;
+}
+
+export interface OefVerificationStats {
+  totalIssued: number;
+  scored24hCount: number;
+  scored7dCount: number;
+  bss24h: number | null;
+  bss7d: number | null;
+  brierModel24h: number | null;
+  brierClim24h: number | null;
+  brierModel7d: number | null;
+  brierClim7d: number | null;
+  lastScoredUtc: string | null;
 }
 
 export interface RegionalSeismicity {
@@ -41,6 +89,7 @@ export interface RegionalSeismicity {
   stressModifierPct: number;
   latestEvent: string;
   recentEvents: SeismicEvent[];
+  oefForecast?: OefForecast;
   fetchedAt?: string;
   cacheHit?: boolean;
   stale?: boolean;
@@ -69,6 +118,9 @@ export interface TelemetryPayload {
   sensorHealth: SensorHealth;
   sensorAttribution: SensorAttribution;
   regionalSeismicity: RegionalSeismicity | null;
+  oefForecast?: OefForecast | null;
+  telemetryHistory?: TelemetryHistoryPoint[];
+  oefVerification?: OefVerificationStats | null;
   heatmapUrl: string | null;
   mapAssets: {
     displacementHeatmap: string | null;

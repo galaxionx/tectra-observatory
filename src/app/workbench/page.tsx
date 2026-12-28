@@ -112,6 +112,47 @@ export default function WorkbenchPage() {
   const activeSeismicity =
     liveSeismicity ?? liveData?.regionalSeismicity ?? null;
 
+  const activeOefForecast = useMemo(() => {
+    if (preset === "today") {
+      return liveSeismicity?.oefForecast ?? liveData?.oefForecast ?? liveData?.regionalSeismicity?.oefForecast ?? null;
+    }
+    if (preset === "historical_2021") {
+      return {
+        modelVersion: "ETAS-i v1.2",
+        m3_24h: { probPct: 99.9, expectedCount: 7.5 },
+        m3_7d: { probPct: 99.9, expectedCount: 24.8 },
+        m4_7d: { probPct: 88.0, expectedCount: 2.3 },
+        m5_30d: { probPct: 48.2, expectedCount: 0.66 },
+        bPositive: 0.53,
+        dcfsTotalKpa: 0.3,
+        dcfsShallowKpa: 0.29,
+        nLoadingEvents: 1,
+        shallowCount14d: 34,
+        deepCount14d: 16,
+        trailingM3PerDay: 0.68,
+        trailingM4PerWeek: 0.52,
+        updatedAtUtc: "2021-04-29T02:21:26.000Z",
+      };
+    }
+    const factor = 1 + simulatedSlip / 25;
+    return {
+      modelVersion: "ETAS-i v1.2 (Sim)",
+      m3_24h: { probPct: Math.min(99.9, Number((38.5 * factor).toFixed(1))), expectedCount: Number((0.49 * factor).toFixed(2)) },
+      m3_7d: { probPct: Math.min(99.9, Number((96.0 + simulatedSlip * 0.08).toFixed(1))), expectedCount: Number((3.4 * factor).toFixed(2)) },
+      m4_7d: { probPct: Math.min(99.9, Number((32.0 * factor).toFixed(1))), expectedCount: Number((0.39 * factor).toFixed(2)) },
+      m5_30d: { probPct: Math.min(99.9, Number((16.0 * factor).toFixed(1))), expectedCount: Number((0.18 * factor).toFixed(2)) },
+      bPositive: 0.94,
+      dcfsTotalKpa: Number((simulatedSlip * 0.04).toFixed(2)),
+      dcfsShallowKpa: Number((simulatedSlip * 0.04).toFixed(2)),
+      nLoadingEvents: simulatedSlip > 5 ? 1 : 0,
+      shallowCount14d: Math.round(12 + simulatedSlip * 0.4),
+      deepCount14d: 6,
+      trailingM3PerDay: 0.71,
+      trailingM4PerWeek: 0.54,
+      updatedAtUtc: new Date().toISOString(),
+    };
+  }, [preset, liveSeismicity, liveData, simulatedSlip]);
+
   const liveOrbitalProb =
     liveData?.orbitalProbability ?? liveData?.macroProbability ?? 2.45;
   const liveStressMod =
@@ -322,6 +363,8 @@ export default function WorkbenchPage() {
               slipMm={metrics.slipMm}
               isLiveBaseline={preset === "today"}
               riskPct={metrics.riskPct}
+              recentEvents={activeSeismicity?.recentEvents ?? []}
+              showLiveEvents={preset === "today"}
               realHeatmapSrc={
                 preset === "today"
                   ? liveData?.mapAssets?.displacementHeatmap ??
@@ -344,6 +387,9 @@ export default function WorkbenchPage() {
               multiEngine={metrics.multiEngine}
               sensorAttribution={metrics.sensorAttribution}
               metrics={metrics.metricsPayload}
+              oefForecast={activeOefForecast}
+              telemetryHistory={liveData?.telemetryHistory ?? []}
+              oefVerification={liveData?.oefVerification ?? null}
             />
 
             <TelemetrySyncCard
@@ -366,6 +412,7 @@ export default function WorkbenchPage() {
         <div className="mt-8">
           <RegionalSeismicityCard
             seismicity={activeSeismicity}
+            oefForecast={activeOefForecast}
             isLoading={isLoadingSeismicity && !activeSeismicity}
           />
         </div>
@@ -387,7 +434,9 @@ export default function WorkbenchPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <CrustalDepthCard slipMm={metrics.slipMm} riskPct={metrics.riskPct} />
+            <CrustalDepthCard
+              recentEvents={preset === "today" ? activeSeismicity?.recentEvents ?? [] : []}
+            />
             <SatellitePassCard />
           </div>
         </div>

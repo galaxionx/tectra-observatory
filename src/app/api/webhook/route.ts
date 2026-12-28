@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { redis, SEISMICITY_KEY, TELEMETRY_KEY } from "@/lib/redis";
+import { readTelemetryHistory, readVerificationStats } from "@/lib/oef-ledger";
 import {
   clampProbability,
   deriveHazardStatus,
   type HazardStatus,
   type MultiEngineEntry,
+  type OefForecast,
   type RegionalSeismicity,
   type SeismicEvent,
   type SensorHealth,
@@ -62,6 +64,8 @@ function normalizeSeismicEvent(raw: unknown): SeismicEvent | null {
   const place = toStringOrNull(raw.place);
   const source = toStringOrNull(raw.source);
   const timeUtc = toStringOrNull(raw.timeUtc);
+  const lat = toFiniteNumber(raw.lat);
+  const lon = toFiniteNumber(raw.lon);
   if (
     mag === undefined ||
     depthKm === undefined ||
@@ -72,7 +76,49 @@ function normalizeSeismicEvent(raw: unknown): SeismicEvent | null {
   ) {
     return null;
   }
-  return { mag, depthKm, distKm, place, source, timeUtc };
+  return {
+    mag,
+    depthKm,
+    distKm,
+    place,
+    source,
+    timeUtc,
+    ...(lat !== undefined ? { lat } : {}),
+    ...(lon !== undefined ? { lon } : {}),
+  };
+}
+
+function normalizeOefForecast(raw: unknown): OefForecast | undefined {
+  if (!isRecord(raw)) return undefined;
+  const normH = (h: unknown) => {
+    if (!isRecord(h)) return null;
+    const probPct = toFiniteNumber(h.probPct);
+    const expectedCount = toFiniteNumber(h.expectedCount);
+    if (probPct === undefined || expectedCount === undefined) return null;
+    return { probPct, expectedCount };
+  };
+  const m3_24h = normH(raw.m3_24h);
+  const m3_7d = normH(raw.m3_7d);
+  const m4_7d = normH(raw.m4_7d);
+  const m5_30d = normH(raw.m5_30d);
+  if (!m3_24h || !m3_7d || !m4_7d || !m5_30d) return undefined;
+  const bPosRaw = raw.bPositive === null ? null : toFiniteNumber(raw.bPositive);
+  return {
+    modelVersion: toStringOrNull(raw.modelVersion) ?? "ETAS-i v1.2",
+    m3_24h,
+    m3_7d,
+    m4_7d,
+    m5_30d,
+    bPositive: bPosRaw === undefined ? null : bPosRaw,
+    dcfsTotalKpa: toFiniteNumber(raw.dcfsTotalKpa) ?? 0,
+    dcfsShallowKpa: toFiniteNumber(raw.dcfsShallowKpa) ?? 0,
+    nLoadingEvents: toFiniteNumber(raw.nLoadingEvents) ?? 0,
+    shallowCount14d: toFiniteNumber(raw.shallowCount14d) ?? 0,
+    deepCount14d: toFiniteNumber(raw.deepCount14d) ?? 0,
+    trailingM3PerDay: toFiniteNumber(raw.trailingM3PerDay) ?? 0,
+    trailingM4PerWeek: toFiniteNumber(raw.trailingM4PerWeek) ?? 0,
+    updatedAtUtc: toStringOrNull(raw.updatedAtUtc) ?? new Date().toISOString(),
+  };
 }
 
 function normalizeRegionalSeismicity(raw: unknown): RegionalSeismicity | null {
@@ -90,6 +136,7 @@ function normalizeRegionalSeismicity(raw: unknown): RegionalSeismicity | null {
 
   const bValueRaw = raw.bValue === null ? null : toFiniteNumber(raw.bValue);
   const benioffV6 = toFiniteNumber(raw.benioffV6);
+  const oefForecast = normalizeOefForecast(raw.oefForecast);
 
   return {
     sources: sources.length > 0 ? sources : ["UNKNOWN"],
@@ -104,6 +151,7 @@ function normalizeRegionalSeismicity(raw: unknown): RegionalSeismicity | null {
     latestEvent:
       toStringOrNull(raw.latestEvent) ?? "No recent seismic event reported",
     recentEvents,
+    ...(oefForecast ? { oefForecast } : {}),
     fetchedAt: toStringOrNull(raw.fetchedAt) ?? undefined,
     cacheHit: typeof raw.cacheHit === "boolean" ? raw.cacheHit : undefined,
     stale: typeof raw.stale === "boolean" ? raw.stale : undefined,
@@ -224,6 +272,10 @@ function normalizeTelemetry(raw: unknown): TelemetryPayload | null {
   const regionalSeismicity = normalizeRegionalSeismicity(
     raw.regionalSeismicity
   );
+  const oefForecast =
+    normalizeOefForecast(raw.oefForecast) ??
+    regionalSeismicity?.oefForecast ??
+    null;
 
   const seismicStressModifierPct =
     toFiniteNumber(metricsRec.seismicStressModifierPct) ??
@@ -272,6 +324,7 @@ function normalizeTelemetry(raw: unknown): TelemetryPayload | null {
       temporalHead: toFiniteNumber(attrRec.temporalHead) ?? 44.4,
     },
     regionalSeismicity,
+    oefForecast,
     heatmapUrl: displacementHeatmap,
     mapAssets: {
       displacementHeatmap,
@@ -399,6 +452,10 @@ function mergeFreshSeismicity(
     telemetry.regionalSeismicity?.benioffV6 !== undefined
       ? { benioffV6: telemetry.regionalSeismicity.benioffV6 }
       : {}),
+    ...(pulse.oefForecast === undefined &&
+    telemetry.regionalSeismicity?.oefForecast !== undefined
+      ? { oefForecast: telemetry.regionalSeismicity.oefForecast }
+      : {}),
   };
 
   return {
@@ -410,6 +467,7 @@ function mergeFreshSeismicity(
       seismicStressModifierPct: stressMod,
     },
     regionalSeismicity: mergedSeismicity,
+    oefForecast: mergedSeismicity.oefForecast ?? telemetry.oefForecast ?? null,
     multiEngine: updatedMultiEngine,
   };
 }
@@ -491,12 +549,16 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   let base: TelemetryPayload | null = null;
   let freshSeismicity: RegionalSeismicity | null = null;
+  let telemetryHistory: Awaited<ReturnType<typeof readTelemetryHistory>> = [];
+  let oefVerification: Awaited<ReturnType<typeof readVerificationStats>> = null;
 
   if (redis) {
     try {
-      const [rawTelemetry, rawSeismicity] = await Promise.all([
+      const [rawTelemetry, rawSeismicity, hist, verif] = await Promise.all([
         redis.get(TELEMETRY_KEY),
         redis.get(SEISMICITY_KEY),
+        readTelemetryHistory(336),
+        readVerificationStats(),
       ]);
 
       if (rawTelemetry) {
@@ -514,6 +576,8 @@ export async function GET() {
             : rawSeismicity;
         freshSeismicity = normalizeRegionalSeismicity(parsedPulse);
       }
+      telemetryHistory = hist;
+      oefVerification = verif;
     } catch (err) {
       console.warn(
         "[TECTRA Webhook] Redis read failed, falling back to static seed:",
@@ -527,7 +591,14 @@ export async function GET() {
     freshSeismicity
   );
 
-  return NextResponse.json(resolved, {
-    headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
-  });
+  return NextResponse.json(
+    {
+      ...resolved,
+      telemetryHistory,
+      oefVerification,
+    },
+    {
+      headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
+    }
+  );
 }

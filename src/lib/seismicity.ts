@@ -1,4 +1,14 @@
+import { redis } from "@/lib/redis";
+import { computeEtasV12Forecast, type Trailing365Counts } from "@/lib/oef";
 import type { RegionalSeismicity, SeismicEvent } from "@/lib/telemetry-types";
+
+const TRAILING_365_KEY = "tectra:oef:trailing365";
+const TRAILING_365_TTL_SEC = 24 * 3600;
+const FALLBACK_TRAILING_365: Trailing365Counts = {
+  m3Count365d: 260,
+  m4Count365d: 28,
+  source: "DEFAULT_2026",
+};
 
 interface InternalSeismicEvent extends SeismicEvent {
   lat: number;
@@ -439,6 +449,123 @@ function deduplicateEvents(
   return kept.sort((a, b) => b.timeMs - a.timeMs);
 }
 
+export async function fetchTrailing365dKopiliCounts(
+  centerLat = 25.75,
+  centerLon = 92.25,
+  radiusKm = 250
+): Promise<Trailing365Counts> {
+  if (redis) {
+    try {
+      const raw = await redis.get(TRAILING_365_KEY);
+      if (raw) {
+        const parsed = (typeof raw === "string" ? JSON.parse(raw) : raw) as Trailing365Counts;
+        if (
+          parsed &&
+          typeof parsed.m3Count365d === "number" &&
+          typeof parsed.m4Count365d === "number" &&
+          Number.isFinite(parsed.m3Count365d) &&
+          Number.isFinite(parsed.m4Count365d)
+        ) {
+          return parsed;
+        }
+      }
+    } catch (err) {
+      console.warn("[TECTRA Seismicity] trailing365 Redis read skipped:", err);
+    }
+  }
+
+  const startIso = new Date(Date.now() - 365 * 86_400_000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+
+  const usgsParams = new URLSearchParams({
+    format: "geojson",
+    latitude: String(centerLat),
+    longitude: String(centerLon),
+    maxradiuskm: String(radiusKm),
+    minmagnitude: "3.0",
+    starttime: startIso,
+    limit: "1000",
+  });
+  const emscParams = new URLSearchParams({
+    format: "json",
+    lat: String(centerLat),
+    lon: String(centerLon),
+    maxradius: "2.25",
+    minmag: "3.0",
+    start: startIso,
+    limit: "1000",
+  });
+
+  const [uRes, eRes] = await Promise.allSettled([
+    fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?${usgsParams.toString()}`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store",
+    }).then(async (r) => (r.ok ? ((await r.json()) as GeoJsonResponse) : { features: [] })),
+    fetch(`https://www.seismicportal.eu/fdsnws/event/1/query?${emscParams.toString()}`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store",
+    }).then(async (r) =>
+      r.status === 204 ? { features: [] } : r.ok ? ((await r.json()) as GeoJsonResponse) : { features: [] }
+    ),
+  ]);
+
+  const raw: InternalSeismicEvent[] = [];
+  const pushGeo = (res: PromiseSettledResult<GeoJsonResponse>, source: string) => {
+    if (res.status !== "fulfilled" || !Array.isArray(res.value.features)) return;
+    for (const f of res.value.features) {
+      const coords = f.geometry?.coordinates;
+      const props = f.properties;
+      if (!coords || coords.length < 2 || !props) continue;
+      const lon = asNumber(coords[0]);
+      const lat = asNumber(coords[1]);
+      const mag = asNumber(props.mag);
+      const timeVal = props.time;
+      const timeMs =
+        typeof timeVal === "number" ? timeVal : typeof timeVal === "string" ? Date.parse(timeVal) : NaN;
+      if (lat === null || lon === null || mag === null || !Number.isFinite(timeMs)) continue;
+      const distKm = haversineKm(centerLat, centerLon, lat, lon);
+      if (distKm > radiusKm) continue;
+      raw.push({
+        mag,
+        depthKm: Math.max(0, Math.abs(asNumber(coords[2]) ?? 15)),
+        distKm,
+        place: "",
+        source,
+        timeUtc: new Date(timeMs).toISOString(),
+        lat,
+        lon,
+        timeMs,
+      });
+    }
+  };
+
+  pushGeo(uRes, "USGS");
+  pushGeo(eRes, "EMSC");
+
+  if (raw.length === 0) {
+    return FALLBACK_TRAILING_365;
+  }
+
+  const deduped = deduplicateEvents(raw);
+  const result: Trailing365Counts = {
+    m3Count365d: deduped.filter((ev) => ev.mag >= 3.0).length,
+    m4Count365d: deduped.filter((ev) => ev.mag >= 4.0).length,
+    source: "LIVE_USGS_EMSC",
+  };
+
+  if (redis) {
+    try {
+      await redis.set(TRAILING_365_KEY, JSON.stringify(result), { ex: TRAILING_365_TTL_SEC });
+    } catch (err) {
+      console.warn("[TECTRA Seismicity] trailing365 Redis write skipped:", err);
+    }
+  }
+  return result;
+}
+
 export async function fetchLiveRegionalSeismicity(
   centerLat = 25.75,
   centerLon = 92.25,
@@ -450,32 +577,37 @@ export async function fetchLiveRegionalSeismicity(
   const cutoff48hMs = nowMs - 48 * 3_600_000;
   const startIso = new Date(cutoff14dMs).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-  const [ncsResult, emscResult, usgsResult] = await Promise.allSettled([
-    fetchNcsIndia(centerLat, centerLon),
-    fetchEmsc(centerLat, centerLon, startIso),
-    fetchUsgs(centerLat, centerLon, radiusKm, startIso),
+  const [[ncsRes, emscRes, usgsRes], trailing365] = await Promise.all([
+    Promise.allSettled([
+      fetchNcsIndia(centerLat, centerLon),
+      fetchEmsc(centerLat, centerLon, startIso),
+      fetchUsgs(centerLat, centerLon, radiusKm, startIso),
+    ]),
+    fetchTrailing365dKopiliCounts(centerLat, centerLon, radiusKm).catch(
+      () => FALLBACK_TRAILING_365
+    ),
   ]);
 
   const activeSources: string[] = [];
   const rawEvents: InternalSeismicEvent[] = [];
 
-  if (ncsResult.status === "fulfilled") {
+  if (ncsRes.status === "fulfilled") {
     activeSources.push("NCS-India");
-    rawEvents.push(...ncsResult.value);
+    rawEvents.push(...ncsRes.value);
   } else {
-    console.warn("[TECTRA Seismicity] NCS-India failed:", ncsResult.reason);
+    console.warn("[TECTRA Seismicity] NCS-India failed:", ncsRes.reason);
   }
-  if (emscResult.status === "fulfilled") {
+  if (emscRes.status === "fulfilled") {
     activeSources.push("EMSC");
-    rawEvents.push(...emscResult.value);
+    rawEvents.push(...emscRes.value);
   } else {
-    console.warn("[TECTRA Seismicity] EMSC failed:", emscResult.reason);
+    console.warn("[TECTRA Seismicity] EMSC failed:", emscRes.reason);
   }
-  if (usgsResult.status === "fulfilled") {
+  if (usgsRes.status === "fulfilled") {
     activeSources.push("USGS");
-    rawEvents.push(...usgsResult.value);
+    rawEvents.push(...usgsRes.value);
   } else {
-    console.warn("[TECTRA Seismicity] USGS failed:", usgsResult.reason);
+    console.warn("[TECTRA Seismicity] USGS failed:", usgsRes.reason);
   }
 
   const fetchedAt = new Date().toISOString();
@@ -546,14 +678,36 @@ export async function fetchLiveRegionalSeismicity(
   }
   stressModifierPct = Number(stressModifierPct.toFixed(2));
 
-  const recentEvents: SeismicEvent[] = unique.slice(0, 8).map((ev) => ({
+  const recentEvents: SeismicEvent[] = unique.slice(0, 24).map((ev) => ({
     mag: ev.mag,
     depthKm: ev.depthKm,
     distKm: ev.distKm,
     place: ev.place,
     source: ev.source,
     timeUtc: ev.timeUtc,
+    lat: Number(ev.lat.toFixed(4)),
+    lon: Number(ev.lon.toFixed(4)),
   }));
+
+  const benioffRefV6 = Math.pow(10, 0.75 * 3.8 + 2.4);
+  const benioffV6 = Number(
+    (
+      unique.reduce((acc, ev) => acc + Math.pow(10, 0.75 * ev.mag + 2.4), 0) /
+      benioffRefV6
+    ).toFixed(3)
+  );
+
+  const oefForecast = computeEtasV12Forecast(
+    unique.map((ev) => ({
+      mag: ev.mag,
+      lat: ev.lat,
+      lon: ev.lon,
+      depthKm: ev.depthKm,
+      timeMs: ev.timeMs,
+    })),
+    nowMs,
+    trailing365
+  );
 
   const latestEvent =
     recentEvents.length > 0
@@ -568,9 +722,11 @@ export async function fetchLiveRegionalSeismicity(
     maxMag14d,
     bValue,
     benioffStrainIndex: Number(strainRatio.toFixed(3)),
+    benioffV6,
     stressModifierPct,
     latestEvent,
     recentEvents,
+    oefForecast,
     fetchedAt,
     cacheHit: false,
     stale: false,

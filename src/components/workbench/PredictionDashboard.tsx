@@ -7,7 +7,10 @@ import {
   deriveHazardStatus,
   getStatusColor,
   type MultiEngineEntry,
+  type OefForecast,
+  type OefVerificationStats,
   type SensorAttribution,
+  type TelemetryHistoryPoint,
   type TelemetryMetrics,
 } from "@/lib/telemetry-types";
 
@@ -20,6 +23,9 @@ interface PredictionDashboardProps {
   multiEngine?: MultiEngineEntry[];
   sensorAttribution?: SensorAttribution;
   metrics?: Partial<TelemetryMetrics>;
+  oefForecast?: OefForecast | null;
+  telemetryHistory?: TelemetryHistoryPoint[];
+  oefVerification?: OefVerificationStats | null;
 }
 
 export default function PredictionDashboard({
@@ -31,15 +37,16 @@ export default function PredictionDashboard({
   multiEngine,
   sensorAttribution,
   metrics,
+  oefForecast,
+  telemetryHistory = [],
+  oefVerification,
 }: PredictionDashboardProps) {
-  // Keep wave subtly visible even at low baseline risk %
   const norm = Math.max(0.06, Math.min(1, riskPct / 95));
-
   const peakY = 68 - norm * 46;
   const dipY = 82 + norm * 8;
   const baselineY = 85;
 
-  const wavePath = `
+  const fallbackWavePath = `
     M 0 ${baselineY}
     C 45 ${baselineY}, 70 ${baselineY - 12 * norm}, 110 ${baselineY - 16 * norm}
     C 150 ${baselineY - 20 * norm}, 175 ${dipY}, 210 ${dipY}
@@ -47,7 +54,29 @@ export default function PredictionDashboard({
     C 325 ${peakY}, 355 ${baselineY - 4}, 386 ${baselineY}
   `.replace(/\s+/g, " ").trim();
 
-  const areaPath = `${wavePath} L 386 110 L 0 110 Z`;
+  const hasHistory = telemetryHistory.length >= 3;
+  const sparkline = (() => {
+    if (!hasHistory) {
+      return {
+        linePath: fallbackWavePath,
+        areaPath: `${fallbackWavePath} L 386 110 L 0 110 Z`,
+        minPct: 0,
+        maxPct: 0,
+      };
+    }
+    const vals = telemetryHistory.map((p) => p.macroProbability);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = Math.max(maxV - minV, 5.0);
+    const pts = vals.map((v, i) => {
+      const x = (i / Math.max(vals.length - 1, 1)) * 386;
+      const y = 88 - ((v - minV) / span) * 64;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const linePath = `M ${pts.join(" L ")}`;
+    const areaPath = `${linePath} L 386 110 L 0 110 Z`;
+    return { linePath, areaPath, minPct: minV, maxPct: maxV };
+  })();
 
   const hazardTier = deriveHazardStatus(riskPct);
 
@@ -60,7 +89,6 @@ export default function PredictionDashboard({
     };
   };
 
-  // Normalize trust bar segments so they strictly sum to <= 100%
   const trustSegments = (() => {
     if (!sensorAttribution) return [];
     const items = [
@@ -90,7 +118,6 @@ export default function PredictionDashboard({
       .map((item) => ({ ...item, widthPct: (item.value / total) * 100 }));
   })();
 
-  // Convert technical engine names to plain English for the public
   const formatEngineName = (name: string) => {
     if (name.includes("Consensus")) return "Combined Final Assessment";
     if (name.includes("NISAR") || name.includes("L-Band")) return "NASA–ISRO Deep Radar (L-Band)";
@@ -99,11 +126,20 @@ export default function PredictionDashboard({
     return name;
   };
 
+  const bssBadgeLabel = (() => {
+    if (!oefVerification) return "LEDGER: 0/3 WINDOWS";
+    if (oefVerification.bss24h !== null) {
+      const sign = oefVerification.bss24h >= 0 ? "+" : "";
+      return `VERIFIED BSS ${sign}${oefVerification.bss24h.toFixed(2)}`;
+    }
+    return `LEDGER: ${oefVerification.scored24hCount}/3 WINDOWS`;
+  })();
+
   return (
     <div className="flex flex-col gap-4">
-      {/* CARD 1: Current Risk Status */}
+      {/* CARD 1: Current Risk Status + ETAS-i v1.2 Short-Term Forecast Strip */}
       <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md">
-        <CardContent className="relative m-auto size-fit pt-6 pb-6 text-center">
+        <CardContent className="relative m-auto size-fit pt-6 pb-6 text-center w-full px-5">
           <div className="relative flex h-24 w-64 items-center mx-auto">
             <svg
               className="absolute inset-0 size-full text-zinc-800 transition-colors duration-500"
@@ -137,10 +173,41 @@ export default function PredictionDashboard({
               Confidence Level: <span className="text-zinc-300 font-semibold">{metrics.confidence.toFixed(1)}%</span>
             </div>
           )}
+
+          {oefForecast && (
+            <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2">
+              <div className="flex items-center justify-between text-[9.5px] font-mono text-zinc-500">
+                <span>SHORT-TERM {oefForecast.modelVersion.toUpperCase()}</span>
+                <span className="px-1.5 py-0.2 rounded border border-white/10 bg-white/[0.03] text-zinc-300">
+                  {bssBadgeLabel}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-left">
+                {[
+                  { label: "24H M3.0+", data: oefForecast.m3_24h },
+                  { label: "7D M3.0+", data: oefForecast.m3_7d },
+                  { label: "7D M4.0+", data: oefForecast.m4_7d },
+                ].map((h) => (
+                  <div
+                    key={h.label}
+                    className="rounded-lg border border-white/[0.07] bg-black/40 px-2.5 py-2 font-mono"
+                  >
+                    <div className="text-[9px] text-zinc-500">{h.label}</div>
+                    <div className="text-sm font-semibold text-white">
+                      {h.data.probPct.toFixed(1)}%
+                    </div>
+                    <div className="text-[9px] text-zinc-400">
+                      E={h.data.expectedCount.toFixed(2)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* CARD 2: Underground Stress Waveform */}
+      {/* CARD 2: Underground Stress Waveform / Live 14-Day History Sparkline */}
       <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md">
         <CardContent className="pt-6 pb-6">
           <div className="w-full h-24 overflow-hidden rounded-lg">
@@ -158,27 +225,35 @@ export default function PredictionDashboard({
                 </linearGradient>
               </defs>
 
-              <path d={areaPath} fill="url(#strainGradient)" />
+              <path d={sparkline.areaPath} fill="url(#strainGradient)" />
               <path
-                d={wavePath}
+                d={sparkline.linePath}
                 stroke={statusColor}
                 strokeWidth="2.5"
                 strokeLinecap="round"
+                strokeLinejoin="round"
                 fill="none"
               />
               <line x1="0" y1={baselineY} x2="386" y2={baselineY} stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
             </svg>
           </div>
 
-          <div className="mt-4 space-y-1">
+          <div className="mt-4 flex items-center justify-between gap-2">
             <h2 className="text-base font-medium text-white tracking-tight flex items-center gap-2">
               <Activity className="size-4 text-zinc-400" strokeWidth={1.5} />
               <span>Subsurface Fault Stress</span>
             </h2>
-            <p className="text-xs text-zinc-400 font-light leading-relaxed">
-              Shows physical stress building up deep underground. Natural mountain weather is filtered out so it does not cause false alarms.
-            </p>
+            {hasHistory && (
+              <span className="text-[10px] font-mono text-zinc-400">
+                14D RANGE: {sparkline.minPct.toFixed(1)}% – {sparkline.maxPct.toFixed(1)}%
+              </span>
+            )}
           </div>
+          <p className="mt-1 text-xs text-zinc-400 font-light leading-relaxed">
+            {hasHistory
+              ? `Live hourly history across the past ${telemetryHistory.length} recorded UTC hours with topographic delay filtered out.`
+              : "Shows physical stress building up deep underground. Natural mountain weather is filtered out so it does not cause false alarms."}
+          </p>
 
           {(typeof metrics?.scarpDelayMm === "number" || typeof metrics?.temporalCreepMm === "number") && (
             <div className="mt-3 pt-3 border-t border-white/[0.06] grid grid-cols-2 gap-2 text-[11px] font-mono text-zinc-400">
@@ -213,7 +288,6 @@ export default function PredictionDashboard({
               </div>
             </div>
 
-            {/* Satellite Weighting Breakdown */}
             {sensorAttribution && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
@@ -238,7 +312,6 @@ export default function PredictionDashboard({
               </div>
             )}
 
-            {/* Individual Radar Check List */}
             <div className="relative rounded-xl border border-white/10 bg-black/40 p-4 space-y-3">
               <div className="flex gap-1.5 pb-2 border-b border-white/[0.06]">
                 <span className="block size-2 rounded-full bg-white/20" />

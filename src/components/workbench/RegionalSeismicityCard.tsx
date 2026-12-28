@@ -2,10 +2,11 @@
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import type { RegionalSeismicity } from "@/lib/telemetry-types";
+import type { OefForecast, RegionalSeismicity } from "@/lib/telemetry-types";
 
 interface RegionalSeismicityCardProps {
   seismicity: RegionalSeismicity | null;
+  oefForecast?: OefForecast | null;
   isLoading?: boolean;
 }
 
@@ -47,6 +48,7 @@ function getTremorLevel(stressModifierPct: number): {
 
 export default function RegionalSeismicityCard({
   seismicity,
+  oefForecast,
   isLoading = false,
 }: RegionalSeismicityCardProps) {
   const events14d = seismicity?.events14d ?? 0;
@@ -55,6 +57,7 @@ export default function RegionalSeismicityCard({
   const maxMag = seismicity?.maxMag14d ?? 0;
   const level = getTremorLevel(seismicity?.stressModifierPct ?? 0);
   const recentFive = seismicity?.recentEvents?.slice(0, 5) ?? [];
+  const activeOef = oefForecast ?? seismicity?.oefForecast ?? null;
 
   const summaryText =
     isLoading && !seismicity
@@ -119,6 +122,30 @@ export default function RegionalSeismicityCard({
                 </span>
               </div>
             </div>
+
+            {activeOef && (
+              <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
+                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
+                  <div className="text-zinc-500">b+ (14D)</div>
+                  <div className="text-white font-semibold text-xs">
+                    {activeOef.bPositive !== null ? activeOef.bPositive.toFixed(2) : "—"}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
+                  <div className="text-zinc-500">ΔCFS</div>
+                  <div className="text-white font-semibold text-xs">
+                    {activeOef.dcfsTotalKpa >= 0 ? "+" : ""}
+                    {activeOef.dcfsTotalKpa.toFixed(2)} kPa
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
+                  <div className="text-zinc-500">SH · DP</div>
+                  <div className="text-white font-semibold text-xs">
+                    {activeOef.shallowCount14d} · {activeOef.deepCount14d}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <p className="text-[11px] text-zinc-500">
               Live feed via NCS-India · EMSC · USGS · Updated every 15 mins

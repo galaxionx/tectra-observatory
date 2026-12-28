@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import type { SeismicEvent } from "@/lib/telemetry-types";
 
 interface RadarViewportProps {
   slipMm: number;
   realHeatmapSrc?: string | null;
   isLiveBaseline?: boolean;
   riskPct?: number;
+  recentEvents?: SeismicEvent[];
+  showLiveEvents?: boolean;
 }
 
 interface CityPin {
@@ -18,6 +21,8 @@ interface CityPin {
   status: string;
   details: string;
 }
+
+const BBOX = { minLon: 91.2, maxLon: 93.4, minLat: 25.1, maxLat: 26.7 };
 
 const CITIES: CityPin[] = [
   {
@@ -46,20 +51,42 @@ const CITIES: CityPin[] = [
   },
 ];
 
+function getQuakeColor(mag: number): string {
+  if (mag >= 5.0) return "#FF2A36";
+  if (mag >= 3.5) return "#F59E0B";
+  return "#00F0FF";
+}
+
+function formatUtcShort(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
 export default function RadarViewport({
   slipMm,
   realHeatmapSrc,
   isLiveBaseline = false,
   riskPct = 0,
+  recentEvents = [],
+  showLiveEvents = true,
 }: RadarViewportProps) {
   const [sliderPos, setSliderPos] = useState<number>(50);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [activeCity, setActiveCity] = useState<CityPin | null>(null);
+  const [activeQuake, setActiveQuake] = useState<SeismicEvent | null>(null);
+  const [quakesVisible, setQuakesVisible] = useState<boolean>(true);
   const [opticalError, setOpticalError] = useState<boolean>(false);
   const [failedHeatmapSrc, setFailedHeatmapSrc] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const heatmapCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const id = setTimeout(() => setNowMs(Date.now()), 0);
+    return () => clearTimeout(id);
+  }, [recentEvents]);
 
   const useRealHeatmap = Boolean(
     isLiveBaseline &&
@@ -70,10 +97,31 @@ export default function RadarViewport({
 
   const heatmapOpacity = riskPct >= 80 ? 0.8 : riskPct >= 50 ? 0.65 : 0.58;
 
+  const plottedQuakes = useMemo(() => {
+    if (!showLiveEvents || !isLiveBaseline) return [];
+    return recentEvents
+      .filter(
+        (ev): ev is SeismicEvent & { lat: number; lon: number } =>
+          typeof ev.lat === "number" &&
+          typeof ev.lon === "number" &&
+          ev.lon >= BBOX.minLon &&
+          ev.lon <= BBOX.maxLon &&
+          ev.lat >= BBOX.minLat &&
+          ev.lat <= BBOX.maxLat
+      )
+      .map((ev) => {
+        const x = ((ev.lon - BBOX.minLon) / (BBOX.maxLon - BBOX.minLon)) * 100;
+        const y = ((BBOX.maxLat - ev.lat) / (BBOX.maxLat - BBOX.minLat)) * 100;
+        const rPx = Math.min(7, Math.max(3, 1.5 + ev.mag * 1.0));
+        const ageMs = nowMs > 0 ? nowMs - Date.parse(ev.timeUtc) : Infinity;
+        const isRecent48h = Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 48 * 3_600_000;
+        return { ev, x, y, rPx, color: getQuakeColor(ev.mag), isRecent48h };
+      });
+  }, [recentEvents, showLiveEvents, isLiveBaseline, nowMs]);
+
   const satelliteImageUrl =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=91.2,25.1,93.4,26.7&bboxSR=4326&imageSR=4326&size=1200,850&format=jpg&f=image";
 
-  // Option 1 fallback: Crisp HTML5 Canvas Okada displacement overlay
   useEffect(() => {
     if (useRealHeatmap) return;
 
@@ -91,7 +139,6 @@ export default function RadarViewport({
     const imgData = ctx.createImageData(w, h);
     const data = imgData.data;
 
-    // Calibrated NW-SE fault center & strike angle (~58.4° from horizontal)
     const cx = w * 0.625;
     const cy = h * 0.5;
     const rad = (58.4 * Math.PI) / 180;
@@ -101,7 +148,6 @@ export default function RadarViewport({
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const idx = (y * w + x) * 4;
-
         const dx = x - cx;
         const dy = y - cy;
         const alongFault = dx * cosA + dy * sinA;
@@ -110,11 +156,9 @@ export default function RadarViewport({
         const lockingDepth = 32.0;
         const shearFactor = Math.atan(acrossFault / lockingDepth) / (Math.PI / 2);
         const alongEnvelope = Math.exp(-Math.pow(alongFault / (w * 0.42), 2));
-
         const localSlip = slipMm * shearFactor * alongEnvelope;
         const absSlip = Math.abs(localSlip);
 
-        // Keep near-zero displacement fully transparent so monochrome terrain stays razor-sharp
         if (absSlip < 0.35) {
           data[idx + 3] = 0;
           continue;
@@ -130,22 +174,21 @@ export default function RadarViewport({
           r = Math.floor(t * 95);
           g = Math.floor(205 + t * 35);
           b = Math.floor(255 - t * 65);
-          alpha = 0.06 + t * 0.39; // Ramps cleanly up to ~0.45 at 10 mm
+          alpha = 0.06 + t * 0.39;
         } else if (absSlip < 12.0) {
           const t = (absSlip - 10.0) / 2.0;
           r = Math.floor(95 + t * 155);
           g = Math.floor(240 - t * 72);
           b = Math.floor(190 - t * 170);
-          alpha = 0.45 + t * 0.13; // Bridges cleanly to ~0.58 at 12 mm
+          alpha = 0.45 + t * 0.13;
         } else {
           const t = Math.min(1.0, (absSlip - 12.0) / 18.0);
           r = 255;
           g = Math.floor(168 - t * 126);
           b = Math.floor(20 + t * 34);
-          alpha = 0.58 + t * 0.27; // Ramps up to ~0.85 at high slip
+          alpha = 0.58 + t * 0.27;
         }
 
-        // Subtle interferometric phase-wrap contour bands on active deformation lobes
         const fringeIntensity = absSlip >= 12.0 ? 0.38 : 0.28;
         const fringeWave = 0.5 + 0.5 * Math.sin(absSlip * 1.25);
         const modulatedAlpha = alpha * (1 - fringeIntensity + fringeIntensity * fringeWave);
@@ -204,13 +247,28 @@ export default function RadarViewport({
   return (
     <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md">
       <CardContent className="p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.08] mb-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08] mb-4 text-xs">
           <div className="flex items-center gap-2 text-zinc-300">
             <span className="font-mono text-[11px] text-zinc-500">TARGET REGION ·</span>
-            <span className="font-medium text-white">Brahmaputra Basin & Kopili Fault</span>
+            <span className="font-medium text-white">Brahmaputra Basin &amp; Kopili Fault</span>
           </div>
-          <div className="text-[11px] font-mono text-zinc-500">
-            Drag divider to inspect subsurface radar
+          <div className="flex items-center gap-2.5">
+            {showLiveEvents && isLiveBaseline && (
+              <button
+                type="button"
+                onClick={() => setQuakesVisible((v) => !v)}
+                className={`px-2 py-0.5 rounded border text-[10px] font-mono transition-colors cursor-pointer ${
+                  quakesVisible
+                    ? "bg-[#00F0FF]/10 border-[#00F0FF]/35 text-[#00F0FF]"
+                    : "bg-zinc-900 border-white/10 text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                QUAKES ({plottedQuakes.length})
+              </button>
+            )}
+            <div className="text-[11px] font-mono text-zinc-500 hidden sm:block">
+              Drag divider to inspect subsurface radar
+            </div>
           </div>
         </div>
 
@@ -245,12 +303,11 @@ export default function RadarViewport({
             </div>
           </div>
 
-          {/* OVERLAY LAYER: Crisp Grayscale Radar Backdrop + Okada Displacement Canvas */}
+          {/* OVERLAY LAYER: Crisp Grayscale Radar Backdrop + InSAR Heatmap */}
           <div
             className="absolute inset-0 overflow-hidden"
             style={{ clipPath: `inset(0 0 0 ${sliderPos}%)` }}
           >
-            {/* 1. Radar Amplitude Backdrop: Always high-resolution monochrome satellite imagery */}
             {opticalError ? (
               <div className="w-full h-full bg-[#020814]" />
             ) : (
@@ -266,7 +323,6 @@ export default function RadarViewport({
               </>
             )}
 
-            {/* 2. Option 2 (Primary real Kaggle InSAR heatmap) or Option 1 (Okada canvas fallback) */}
             {useRealHeatmap && realHeatmapSrc ? (
               <img
                 src={realHeatmapSrc}
@@ -289,7 +345,6 @@ export default function RadarViewport({
               />
             )}
 
-            {/* 3. Kopili Fault Line Strike Axis (Calibrated NW-SE Trace) */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 400 300">
               <line
                 x1="170"
@@ -308,6 +363,44 @@ export default function RadarViewport({
             </div>
           </div>
 
+          {/* Live Earthquake Epicenters */}
+          {quakesVisible &&
+            plottedQuakes.map((q, idx) => (
+              <button
+                key={`${q.ev.timeUtc}-${q.ev.lat}-${q.ev.lon}-${idx}`}
+                type="button"
+                aria-label={`M${q.ev.mag.toFixed(1)} ${q.ev.place}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveCity(null);
+                  setActiveQuake(q.ev);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{ left: `${q.x}%`, top: `${q.y}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 z-30 cursor-pointer group flex items-center justify-center"
+              >
+                {q.isRecent48h && (
+                  <span
+                    className="absolute rounded-full animate-ping opacity-40"
+                    style={{
+                      width: `${q.rPx * 3.2}px`,
+                      height: `${q.rPx * 3.2}px`,
+                      border: `1px solid ${q.color}`,
+                      animationDuration: "3.2s",
+                    }}
+                  />
+                )}
+                <span
+                  className="block rounded-full border border-black/80 transition-transform group-hover:scale-125"
+                  style={{
+                    width: `${q.rPx * 2}px`,
+                    height: `${q.rPx * 2}px`,
+                    backgroundColor: q.color,
+                  }}
+                />
+              </button>
+            ))}
+
           {/* Split Divider */}
           <div
             className="absolute top-0 bottom-0 w-[1px] bg-white z-20 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]"
@@ -324,8 +417,10 @@ export default function RadarViewport({
               key={city.name}
               onClick={(e) => {
                 e.stopPropagation();
+                setActiveQuake(null);
                 setActiveCity(city);
               }}
+              onMouseDown={(e) => e.stopPropagation()}
               style={{ left: `${city.x}%`, top: `${city.y}%` }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-30 cursor-pointer group"
             >
@@ -364,7 +459,7 @@ export default function RadarViewport({
           </span>
         </div>
 
-        {/* Selected City Popover Card */}
+        {/* Selected City Popover */}
         {activeCity && (
           <div className="mt-3.5 p-3.5 bg-zinc-900/80 rounded-xl border border-white/[0.08] flex items-start justify-between text-xs">
             <div className="space-y-0.5">
@@ -380,6 +475,33 @@ export default function RadarViewport({
             <button
               type="button"
               onClick={() => setActiveCity(null)}
+              className="text-zinc-500 hover:text-white font-mono text-xs px-2 py-1 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Selected Live Earthquake Popover */}
+        {activeQuake && (
+          <div className="mt-3.5 p-3.5 bg-zinc-900/80 rounded-xl border border-white/[0.08] flex items-start justify-between text-xs">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 font-mono">
+                <span className="font-semibold" style={{ color: getQuakeColor(activeQuake.mag) }}>
+                  M{activeQuake.mag.toFixed(1)}
+                </span>
+                <span className="font-sans font-medium text-white">{activeQuake.place}</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded border border-white/10 text-zinc-300">
+                  {activeQuake.depthKm <= 35 ? "SHALLOW" : "DEEP SLAB"}
+                </span>
+              </div>
+              <p className="text-zinc-400 font-mono text-[11px]">
+                {activeQuake.depthKm.toFixed(1)} km deep · {activeQuake.distKm.toFixed(0)} km from Kopili · {activeQuake.source} · {formatUtcShort(activeQuake.timeUtc)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveQuake(null)}
               className="text-zinc-500 hover:text-white font-mono text-xs px-2 py-1 cursor-pointer"
             >
               ✕

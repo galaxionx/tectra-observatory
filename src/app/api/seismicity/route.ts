@@ -6,6 +6,7 @@ import {
   TELEMETRY_KEY,
 } from "@/lib/redis";
 import { fetchLiveRegionalSeismicity } from "@/lib/seismicity";
+import { recordHistoryPoint, updateAndScoreLedger } from "@/lib/oef-ledger";
 import type { RegionalSeismicity } from "@/lib/telemetry-types";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +116,10 @@ export async function GET() {
         } catch (err) {
           console.warn("[TECTRA Seismicity] Redis cache write failed:", err);
         }
+        await Promise.allSettled([
+          recordHistoryPoint(live, live.oefForecast),
+          updateAndScoreLedger(live.oefForecast, live.recentEvents),
+        ]);
       }
 
       return NextResponse.json(live, {
