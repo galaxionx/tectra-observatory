@@ -84,7 +84,7 @@ export default function LandingCapabilities() {
               Deep Inversion Intelligence
             </h3>
             <p className="text-xs text-[#8A99AD] leading-relaxed font-sans">
-              TECTRA V5 (NISAR L2 GUNW V1) and V4 (Sentinel-1C/D) engines apply Bayesian false-alarm veto masking and fuse live micro-seismicity (NCS India, EMSC, USGS) alongside 16 continuous GNSS ground stations.
+              TECTRA V6 (4-channel NISAR L-band with GLO-30 DEM slope), companion V4 (Sentinel-1C/D), Continuous-Time BiGRU v4, and Native-Masked Meta-Learner v2 fuse live micro-seismicity (NCS-India · EMSC · USGS) with 16 GNSS ground stations.
             </p>
           </div>
 

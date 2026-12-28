@@ -25,11 +25,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://tectra-observatory.vercel.app"
   ),
   title: "TECTRA | Seeing through the crust. Dancing with the SARs.",
   description:
-    "Next-generation InSAR Earth observation and AI seismic strain modeling platform for NASA Space Apps 2026.",
+    "TECTRA V6 planetary geodetic observatory fusing 4-channel NISAR L-band, Sentinel-1C/D C-band, continuous-time BiGRU v4, and live regional micro-seismicity for NASA Space Apps 2026.",
   icons: {
     icon: "/tectra-logo.svg",
     shortcut: "/tectra-logo.svg",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "TECTRA | Seeing through the crust. Dancing with the SARs.",
     description:
-      "Next-generation InSAR Earth observation and AI seismic strain modeling platform for NASA Space Apps 2026.",
+      "TECTRA V6 planetary geodetic observatory fusing 4-channel NISAR L-band, Sentinel-1C/D C-band, continuous-time BiGRU v4, and live regional micro-seismicity for NASA Space Apps 2026.",
     url: "/",
     siteName: "TECTRA",
     images: [
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "TECTRA | Seeing through the crust. Dancing with the SARs.",
     description:
-      "Next-generation InSAR Earth observation and AI seismic strain modeling platform for NASA Space Apps 2026.",
+      "TECTRA V6 planetary geodetic observatory fusing 4-channel NISAR L-band, Sentinel-1C/D C-band, continuous-time BiGRU v4, and live regional micro-seismicity for NASA Space Apps 2026.",
     images: ["/og-image.png"],
   },
 };

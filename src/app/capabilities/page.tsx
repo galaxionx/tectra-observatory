@@ -5,49 +5,50 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { CoverflowCarousel, CoverflowSlide } from "@/components/ui/coverflow-carousel";
+import LandingNavbar from "@/components/landing/LandingNavbar";
 import Starfield from "@/components/ui/Starfield";
 
 const CAPABILITY_SLIDES: CoverflowSlide[] = [
   {
     src: "https://www.esa.int/var/esa/storage/images/esa_multimedia/images/2021/03/amazon_rainforest/23215650-1-eng-GB/Amazon_rainforest_article.jpg",
-    alt: "Like an X-ray for Earth's surface: longer 24 cm radar waves pass right through leaves, rain, and jungle canopy to bounce off solid rock below.",
-    badge: "RADAR X-RAY VISION",
+    alt: "Four-channel NISAR L-band radar combines phase, coherence, Copernicus GLO-30 DEM slope, and look angle with fixed non-amplifying scaling to eliminate mountain false spikes.",
+    badge: "4-CHANNEL V6 L-BAND",
     badgeColor: "text-[#00F0FF] border-[#00F0FF]/30 bg-[#00F0FF]/10",
     title: "Seeing Through Dense Jungle",
-    subtitle: "NASA–ISRO Validated L-Band (L2 GUNW V1 · 24 cm)",
+    subtitle: "NISAR V6 · 4-Channel + GLO-30 DEM Slope",
     meta: [
-      { label: "Product Grade", value: "NISAR L2 GUNW V1" },
-      { label: "Weather Proof", value: "Clear in Monsoons" },
-      { label: "Orbit Height", value: "747 km in Space" },
-      { label: "Target", value: "Solid Rock Below Trees" },
+      { label: "Input Stack", value: "Phase · Coh · Slope · Look" },
+      { label: "Terrain Prior", value: "Copernicus GLO-30 DEM" },
+      { label: "Scaling", value: "Fixed Physical (Non-Amp)" },
+      { label: "Repeat Cycle", value: "12-Day (747 km Orbit)" },
     ],
   },
   {
     src: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1000&q=85",
-    alt: "A single satellite photo can mistake heavy rain for ground movement. TECTRA's AI remembers the last 3 satellite passes in sequence to ignore temporary weather and catch real underground strain.",
-    badge: "AI MEMORY OVER TIME",
+    alt: "Continuous-Time BiGRU v4 tracks 3 to 8 variable satellite passes conditioned on elapsed-day intervals and cumulative Benioff seismic strain to ignore transient weather noise.",
+    badge: "CONTINUOUS-TIME BiGRU v4",
     badgeColor: "text-[#F59E0B] border-[#F59E0B]/30 bg-[#F59E0B]/10",
     title: "Filtering Weather False Alarms",
-    subtitle: "3-Pass Sequence Memory",
+    subtitle: "Variable 3–8 Pass Memory & Δt Dynamics",
     meta: [
-      { label: "How It Works", value: "Watches Changes Over Time" },
-      { label: "Memory Window", value: "Last 3 Satellite Passes" },
-      { label: "Weather Filter", value: "Ignores Rain & Fog Scarps" },
-      { label: "Analysis Speed", value: "Instant (1.5 ms / scan)" },
+      { label: "Sequence Window", value: "3–8 Variable Passes" },
+      { label: "Time Encoding", value: "Elapsed Δt Intervals" },
+      { label: "Seismic Coupling", value: "Benioff Strain Index" },
+      { label: "Architecture", value: "2-Layer BiGRU v4" },
     ],
   },
   {
     src: "https://cdn.sanity.io/images/6hyh0jz5/production/a53dbdbf0937317a08151ebf9532196327e497b8-2106x1328.jpg",
-    alt: "Instead of trusting a single algorithm, 4 specialized AI models vote with Bayesian validity masking. If storm moisture delay or missing passes corrupt one sensor, the veto gates it out to keep advisories reliable.",
-    badge: "4-MODEL AI COMMITTEE",
+    alt: "Native-Masked Consensus Meta-Learner v2 applies -1e9 pre-softmax sensor validity gating and freshness decay across NISAR V6, Sentinel-1C/D V4, and BiGRU v4.",
+    badge: "MASKED META-LEARNER v2",
     badgeColor: "text-[#FF2A36] border-[#FF2A36]/30 bg-[#FF2A36]/10",
     title: "Multi-Brain AI Agreement",
-    subtitle: "Bayesian Consensus & Veto Gating",
+    subtitle: "Native -1e9 Validity Gating & Freshness Decay",
     meta: [
-      { label: "AI Team", value: "4 Independent Engines" },
-      { label: "Trust Distribution", value: "Sensor Validity Masked" },
-      { label: "Safety Goal", value: "Automated Topographic False-Alarm Veto" },
-      { label: "Key Warning", value: "Days Until Possible Rupture" },
+      { label: "AI Suite", value: "V6 · V4 · BiGRU v4 · Meta v2" },
+      { label: "Offline Mask", value: "Exact -1e9 Pre-Softmax" },
+      { label: "Outage Guard", value: "Skips Stale Overwrites" },
+      { label: "Key Warning", value: "Calibrated TTF & Confidence" },
     ],
   },
   {
@@ -86,9 +87,9 @@ const CAPABILITY_SLIDES: CoverflowSlide[] = [
     title: "Hands-Free Cloud Pipeline",
     subtitle: "NISAR L2 GUNW V1 + Sentinel-1C/D + 15-Min Pulse",
     meta: [
-      { label: "Orbital Feeds", value: "NISAR + S1-C/D (6d)" },
-      { label: "Seismic Pulse", value: "NCS / EMSC Every 15m" },
-      { label: "Human Needed", value: "Zero (Fully Autonomous)" },
+      { label: "Orbital Feeds", value: "NISAR (12d) · S1-C/D (6d)" },
+      { label: "Seismic Pulse", value: "NCS · EMSC · USGS (15m)" },
+      { label: "Orbital Sync", value: "Daily Kaggle v2.2 Runner" },
       { label: "Update Speed", value: "Fresh Warning in < 4 Mins" },
     ],
   },
@@ -99,13 +100,14 @@ export default function CapabilitiesPage() {
     <div className="relative min-h-screen bg-[#030508] text-zinc-100 selection:bg-[#00F0FF]/20 selection:text-[#00F0FF] overflow-x-hidden">
       {/* 1. Deep Space Starfield Canvas */}
       <Starfield />
+      <LandingNavbar />
       {/* Background Ambience */}
       <div className="fixed inset-0 pointer-events-none">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-[#00F0FF]/5 via-transparent to-transparent blur-3xl" />
         <div className="absolute bottom-0 right-0 w-[600px] h-[400px] bg-gradient-to-t from-[#FF2A36]/5 via-transparent to-transparent blur-3xl" />
       </div>
 
-      <main className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16 space-y-10">
+      <main className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16 space-y-10">
         {/* Top Header Navigation Return */}
         <div className="flex items-center justify-between">
           <Link

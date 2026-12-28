@@ -20,6 +20,7 @@ import {
   type MultiEngineEntry,
   type RegionalSeismicity,
   type SensorAttribution,
+  type SensorHealth,
   type TelemetryMetrics,
   type TelemetryPayload,
 } from "@/lib/telemetry-types";
@@ -112,7 +113,7 @@ export default function WorkbenchPage() {
     liveSeismicity ?? liveData?.regionalSeismicity ?? null;
 
   const liveOrbitalProb =
-    liveData?.orbitalProbability ?? liveData?.macroProbability ?? 4.0;
+    liveData?.orbitalProbability ?? liveData?.macroProbability ?? 2.45;
   const liveStressMod =
     liveSeismicity?.stressModifierPct ??
     liveData?.metrics?.seismicStressModifierPct ??
@@ -122,7 +123,7 @@ export default function WorkbenchPage() {
   const metrics = useMemo(() => {
     if (preset === "today") {
       const risk = liveUnifiedProb;
-      const ttf = liveData?.ttf ?? 52.8;
+      const ttf = liveData?.ttf ?? 86.2;
       const status = deriveHazardStatus(risk);
       const maxSlip = liveData?.metrics?.maxSlipMm ?? 0;
 
@@ -134,18 +135,18 @@ export default function WorkbenchPage() {
       );
 
       const fallbackMetrics: TelemetryMetrics = {
-        maxSlipMm: 0,
-        scarpDelayMm: 0,
-        sceneNoiseMm: 0,
-        confidence: 52.3,
-        temporalCreepMm: 0.82,
+        maxSlipMm: 0.09,
+        scarpDelayMm: 25.86,
+        sceneNoiseMm: 14.2,
+        confidence: 82.2,
+        temporalCreepMm: 1.44,
         seismicStressModifierPct: liveStressMod,
       };
 
       const fallbackAttribution: SensorAttribution = {
-        nisarLband: 0.0,
-        sentinelCband: 99.7,
-        temporalHead: 0.3,
+        nisarLband: 28.4,
+        sentinelCband: 27.2,
+        temporalHead: 44.4,
       };
 
       return {
@@ -158,7 +159,7 @@ export default function WorkbenchPage() {
             ? "Elevated Advisory"
             : "Critical Alert",
         statusColor: getHazardColor(risk),
-        confidence: liveData?.metrics?.confidence ?? 52.3,
+        confidence: liveData?.metrics?.confidence ?? 82.2,
         explanation: buildPlainExplanation(status),
         nisarStatus: nisarEngine
           ? `${nisarEngine.status} (${nisarEngine.probability.toFixed(1)}%)`
@@ -168,10 +169,10 @@ export default function WorkbenchPage() {
           : "Pending sync",
         slipMm: maxSlip,
         heatmapSrc: liveData?.mapAssets?.displacementHeatmap ?? null,
-        amplitudeSrc: liveData?.mapAssets?.sarAmplitude ?? null,
         multiEngine: liveData?.multiEngine ?? [],
         sensorAttribution: liveData?.sensorAttribution ?? fallbackAttribution,
         metricsPayload: liveData?.metrics ?? fallbackMetrics,
+        sensorHealth: liveData?.sensorHealth,
       };
     }
 
@@ -184,41 +185,57 @@ export default function WorkbenchPage() {
         statusColor: getHazardColor(risk),
         confidence: 88.5,
         explanation:
-          "Historical replay of the April 2021 M6.0 earthquake sequence in Assam. Standard C-band radar was blinded by canopy foliage, but NISAR L-band penetrates the trees to detect +28 mm of deep fault slip.",
+          "Historical replay of the April 2021 M6.0 earthquake sequence in Assam. Standard C-band radar was attenuated by canopy foliage, while 4-channel NISAR L-band (V6) pierces the forest to detect +28.4 mm of deep fault slip.",
         nisarStatus: "CRITICAL (84.1%)",
         sentinelStatus: "NORMAL (14.2%)",
         slipMm: 28.4,
         heatmapSrc: null,
-        amplitudeSrc: null,
         multiEngine: [
-          { engine: "TECTRA Consensus Suite", probability: risk, status: deriveHazardStatus(risk) },
-          { engine: "NISAR L-Band (V5)", probability: 84.1, status: deriveHazardStatus(84.1) },
+          { engine: "TECTRA Consensus Suite (Meta v2)", probability: risk, status: deriveHazardStatus(risk) },
+          { engine: "NISAR L-Band (V6)", probability: 84.1, status: deriveHazardStatus(84.1) },
           { engine: "Sentinel-1 C-Band (V4)", probability: 14.2, status: deriveHazardStatus(14.2) },
-          { engine: "Temporal GRU Head (S1)", probability: 81.0, status: deriveHazardStatus(81.0) },
+          { engine: "Temporal Sequence (GRU v4)", probability: 81.0, status: deriveHazardStatus(81.0) },
         ],
         sensorAttribution: {
-          nisarLband: 65.0,
-          sentinelCband: 5.0,
-          temporalHead: 30.0,
+          nisarLband: 55.0,
+          sentinelCband: 10.0,
+          temporalHead: 35.0,
         },
         metricsPayload: {
           maxSlipMm: 28.4,
           scarpDelayMm: 14.2,
-          sceneNoiseMm: 18.0,
+          sceneNoiseMm: 16.4,
           confidence: 88.5,
           temporalCreepMm: 18.4,
           seismicStressModifierPct: 0,
         },
+        sensorHealth: {
+          nisarLive: true,
+          sentinelLive: true,
+          nisarGranule: "REPLAY_2021_ASSAM_M6_0",
+          sentinelGranule: "REPLAY_2021_S1_CBAND",
+        } satisfies SensorHealth,
       };
     }
 
-    const risk = clampProbability(4.0 + simulatedSlip * 1.91);
-    const ttf = Math.max(1.2, 52.8 - simulatedSlip * 1.15);
+    const risk = clampProbability(3.2 + simulatedSlip * 1.92);
+    const ttf = Math.max(1.2, 86.2 - simulatedSlip * 1.7);
     const simTier = deriveHazardStatus(risk);
 
-    const v5Sim = Math.min(99.8, 28.0 + simulatedSlip * 1.45);
-    const v4Sim = Math.min(95.0, 0.5 + simulatedSlip * 1.8);
-    const sub1Sim = Math.min(99.0, simulatedSlip * 2.1);
+    const v6Sim = Math.min(99.5, 3.1 + simulatedSlip * 1.93);
+    const v4Sim = Math.min(95.0, 1.3 + simulatedSlip * 1.82);
+    const gruSim = Math.min(99.0, 2.1 + simulatedSlip * 1.95);
+
+    // Smoothly shift attribution from calm balanced V6 consensus toward L-band + BiGRU v4
+    // while strictly summing to 100.0% across the entire 0-50 mm slider range.
+    const tNorm = Math.min(1, Math.max(0, simulatedSlip / 50));
+    const rawNisar = 28.4 + tNorm * 24.6;
+    const rawS1 = 27.2 - tNorm * 15.2;
+    const rawTemp = 44.4 - tNorm * 9.4;
+    const rawSum = rawNisar + rawS1 + rawTemp;
+    const nisarW = Number(((rawNisar / rawSum) * 100).toFixed(1));
+    const s1W = Number(((rawS1 / rawSum) * 100).toFixed(1));
+    const tempW = Number((100 - nisarW - s1W).toFixed(1));
 
     return {
       riskPct: risk,
@@ -230,37 +247,42 @@ export default function WorkbenchPage() {
           ? "Elevated Creep"
           : "Nominal Rest",
       statusColor: getHazardColor(risk),
-      confidence: parseFloat(Math.min(94.0, 52.3 + simulatedSlip * 0.8).toFixed(1)),
+      confidence: parseFloat(Math.min(94.0, 82.2 + simulatedSlip * 0.22).toFixed(1)),
       explanation:
         simTier === "CRITICAL"
           ? `Simulating severe fault displacement (+${simulatedSlip.toFixed(1)} mm). Deep crustal shear gradient exceeds elastic limits, triggering early warning.`
           : simTier === "ADVISORY"
           ? `Simulating moderate tectonic slip (+${simulatedSlip.toFixed(1)} mm). Accelerated creep detected along the Kopili boundary.`
           : "Baseline stress condition. Fault interface remains stable within normal elastic limits.",
-      nisarStatus: `Tracking (${v5Sim.toFixed(1)}%)`,
+      nisarStatus: `Tracking (${v6Sim.toFixed(1)}%)`,
       sentinelStatus: `Tracking (${v4Sim.toFixed(1)}%)`,
       slipMm: simulatedSlip,
       heatmapSrc: null,
-      amplitudeSrc: null,
       multiEngine: [
-        { engine: "TECTRA Consensus Suite", probability: risk, status: simTier },
-        { engine: "NISAR L-Band (V5)", probability: parseFloat(v5Sim.toFixed(1)), status: deriveHazardStatus(v5Sim) },
+        { engine: "TECTRA Consensus Suite (Meta v2)", probability: risk, status: simTier },
+        { engine: "NISAR L-Band (V6)", probability: parseFloat(v6Sim.toFixed(1)), status: deriveHazardStatus(v6Sim) },
         { engine: "Sentinel-1 C-Band (V4)", probability: parseFloat(v4Sim.toFixed(1)), status: deriveHazardStatus(v4Sim) },
-        { engine: "Temporal GRU Head (S1)", probability: parseFloat(sub1Sim.toFixed(1)), status: deriveHazardStatus(sub1Sim) },
+        { engine: "Temporal Sequence (GRU v4)", probability: parseFloat(gruSim.toFixed(1)), status: deriveHazardStatus(gruSim) },
       ],
       sensorAttribution: {
-        nisarLband: parseFloat(Math.min(50.0, simulatedSlip * 1.0).toFixed(1)),
-        sentinelCband: parseFloat(Math.max(10.0, 99.7 - simulatedSlip * 1.8).toFixed(1)),
-        temporalHead: parseFloat(Math.min(40.0, 0.3 + simulatedSlip * 0.8).toFixed(1)),
+        nisarLband: nisarW,
+        sentinelCband: s1W,
+        temporalHead: tempW,
       },
       metricsPayload: {
         maxSlipMm: simulatedSlip,
-        scarpDelayMm: 91.53,
-        sceneNoiseMm: 78.86,
-        confidence: parseFloat(Math.min(94.0, 52.3 + simulatedSlip * 0.8).toFixed(1)),
-        temporalCreepMm: parseFloat((0.82 + simulatedSlip * 0.4).toFixed(2)),
+        scarpDelayMm: 25.86,
+        sceneNoiseMm: 14.2,
+        confidence: parseFloat(Math.min(94.0, 82.2 + simulatedSlip * 0.22).toFixed(1)),
+        temporalCreepMm: parseFloat((1.44 + simulatedSlip * 0.36).toFixed(2)),
         seismicStressModifierPct: 0,
       },
+      sensorHealth: {
+        nisarLive: true,
+        sentinelLive: true,
+        nisarGranule: "SYNTHETIC_STRESS_INJECTION",
+        sentinelGranule: "SYNTHETIC_STRESS_INJECTION",
+      } satisfies SensorHealth,
     };
   }, [preset, simulatedSlip, liveData, liveStressMod, liveUnifiedProb]);
 
@@ -282,8 +304,11 @@ export default function WorkbenchPage() {
           preset={preset}
           onPresetChange={(p) => {
             setPreset(p);
-            if (p === "today") setSimulatedSlip(0);
-            if (p === "historical_2021") setSimulatedSlip(28.4);
+            if (p === "historical_2021") {
+              setSimulatedSlip(28.4);
+            } else {
+              setSimulatedSlip(0);
+            }
           }}
           simulatedSlip={simulatedSlip}
           onSlipChange={setSimulatedSlip}
@@ -324,6 +349,7 @@ export default function WorkbenchPage() {
             <TelemetrySyncCard
               lastUpdated={liveData?.timestamp}
               livePayload={liveData}
+              sensorHealth={metrics.sensorHealth}
               cycleSeconds={235}
             />
 

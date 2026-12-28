@@ -291,7 +291,7 @@ export default function PredictionDashboard({
                 <div>Target: Kopili Fault Line</div>
                 <div className="text-right">Depth: 15 km deep</div>
                 <div>Accuracy: Millimeter Level</div>
-                <div className="text-right">History: 3 Recent Passes</div>
+                <div className="text-right">History: 3–8 Recent Passes</div>
               </div>
             </div>
           </div>

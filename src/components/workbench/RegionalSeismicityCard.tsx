@@ -121,7 +121,7 @@ export default function RegionalSeismicityCard({
             </div>
 
             <p className="text-[11px] text-zinc-500">
-              Live feed via India&apos;s National Center for Seismology (NCS) · Updated every 15 mins
+              Live feed via NCS-India · EMSC · USGS · Updated every 15 mins
             </p>
           </div>
 

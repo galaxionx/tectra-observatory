@@ -37,6 +37,7 @@ export interface RegionalSeismicity {
   maxMag14d: number;
   bValue: number | null;
   benioffStrainIndex: number;
+  benioffV6?: number;
   stressModifierPct: number;
   latestEvent: string;
   recentEvents: SeismicEvent[];

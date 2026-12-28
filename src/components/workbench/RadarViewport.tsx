@@ -6,7 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 interface RadarViewportProps {
   slipMm: number;
   realHeatmapSrc?: string | null;
-  realAmplitudeSrc?: string | null;
   isLiveBaseline?: boolean;
   riskPct?: number;
 }
@@ -69,7 +68,7 @@ export default function RadarViewport({
       failedHeatmapSrc !== realHeatmapSrc
   );
 
-  const heatmapOpacity = riskPct >= 80 ? 0.8 : riskPct >= 50 ? 0.65 : 0.45;
+  const heatmapOpacity = riskPct >= 80 ? 0.8 : riskPct >= 50 ? 0.65 : 0.58;
 
   const satelliteImageUrl =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=91.2,25.1,93.4,26.7&bboxSR=4326&imageSR=4326&size=1200,850&format=jpg&f=image";

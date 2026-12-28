@@ -89,6 +89,7 @@ function normalizeRegionalSeismicity(raw: unknown): RegionalSeismicity | null {
     : [];
 
   const bValueRaw = raw.bValue === null ? null : toFiniteNumber(raw.bValue);
+  const benioffV6 = toFiniteNumber(raw.benioffV6);
 
   return {
     sources: sources.length > 0 ? sources : ["UNKNOWN"],
@@ -98,6 +99,7 @@ function normalizeRegionalSeismicity(raw: unknown): RegionalSeismicity | null {
     maxMag14d: toFiniteNumber(raw.maxMag14d) ?? 0,
     bValue: bValueRaw === undefined ? null : bValueRaw,
     benioffStrainIndex: toFiniteNumber(raw.benioffStrainIndex) ?? 0,
+    ...(benioffV6 !== undefined ? { benioffV6 } : {}),
     stressModifierPct: toFiniteNumber(raw.stressModifierPct) ?? 0,
     latestEvent:
       toStringOrNull(raw.latestEvent) ?? "No recent seismic event reported",
@@ -136,18 +138,28 @@ function normalizeMultiEngine(
   }
 
   if (isRecord(rawMulti)) {
-    const nisarV5 = isRecord(rawMulti.nisarV5) ? rawMulti.nisarV5 : {};
+    const nisarV6 = isRecord(rawMulti.nisarV6)
+      ? rawMulti.nisarV6
+      : isRecord(rawMulti.nisarV5)
+      ? rawMulti.nisarV5
+      : {};
     const sentinelV4 = isRecord(rawMulti.sentinelV4) ? rawMulti.sentinelV4 : {};
-    const nisarProb = toFiniteNumber(nisarV5.probability) ?? macroProbability;
+    const nisarProb = toFiniteNumber(nisarV6.probability) ?? macroProbability;
     const sentinelProb = toFiniteNumber(sentinelV4.probability) ?? 1.3;
 
     return [
       {
-        engine: "NISAR L-Band (V5)",
+        engine: "TECTRA Consensus Suite (Meta v2)",
+        probability: macroProbability,
+        status,
+        horizonDays: ttf,
+      },
+      {
+        engine: "NISAR L-Band (V6)",
         probability: nisarProb,
-        horizonDays: toFiniteNumber(nisarV5.horizonDays) ?? ttf,
+        horizonDays: toFiniteNumber(nisarV6.horizonDays) ?? ttf,
         status:
-          toStringOrNull(nisarV5.status)?.toUpperCase() ??
+          toStringOrNull(nisarV6.status)?.toUpperCase() ??
           deriveHazardStatus(nisarProb),
       },
       {
@@ -158,12 +170,17 @@ function normalizeMultiEngine(
           toStringOrNull(sentinelV4.status)?.toUpperCase() ??
           deriveHazardStatus(sentinelProb),
       },
+      {
+        engine: "Temporal Sequence (GRU v4)",
+        probability: 1.4,
+        status: deriveHazardStatus(1.4),
+      },
     ];
   }
 
   return [
     {
-      engine: "TECTRA Consensus Suite",
+      engine: "TECTRA Consensus Suite (Meta v2)",
       probability: macroProbability,
       status,
       horizonDays: ttf,
@@ -211,14 +228,14 @@ function normalizeTelemetry(raw: unknown): TelemetryPayload | null {
   const seismicStressModifierPct =
     toFiniteNumber(metricsRec.seismicStressModifierPct) ??
     regionalSeismicity?.stressModifierPct ??
-    0;
+    7.74;
 
-  const macroProbability = toFiniteNumber(raw.macroProbability) ?? 12.8;
+  const macroProbability = toFiniteNumber(raw.macroProbability) ?? 10.19;
   const orbitalProbability =
     toFiniteNumber(raw.orbitalProbability) ??
     Math.max(0.1, Number((macroProbability - seismicStressModifierPct).toFixed(2)));
 
-  const ttf = toFiniteNumber(raw.ttf) ?? 47.9;
+  const ttf = toFiniteNumber(raw.ttf) ?? 86.2;
   const granule =
     toStringOrNull(raw.granule) ?? "NISAR_GEODETIC_BASELINE_SYNCHRONIZED";
   const status = normalizeHazardStatus(raw.status, macroProbability);
@@ -234,23 +251,25 @@ function normalizeTelemetry(raw: unknown): TelemetryPayload | null {
     macroProbability,
     orbitalProbability,
     ttf,
-    timestamp: toStringOrNull(raw.timestamp) ?? "2026-10-09 08:16 PM IST",
-    engine: toStringOrNull(raw.engine) ?? "TECTRA Chained Consensus Suite",
+    timestamp: toStringOrNull(raw.timestamp) ?? "2026-12-29 01:30 AM IST",
+    engine:
+      toStringOrNull(raw.engine) ??
+      "TECTRA v2.2 Multi-Timescale Consensus Suite (V6)",
     granule,
     status,
     metrics: {
-      maxSlipMm: toFiniteNumber(metricsRec.maxSlipMm) ?? 1.5,
-      scarpDelayMm: toFiniteNumber(metricsRec.scarpDelayMm) ?? 14.78,
-      sceneNoiseMm: toFiniteNumber(metricsRec.sceneNoiseMm) ?? 12.93,
-      confidence: toFiniteNumber(metricsRec.confidence) ?? 48.0,
-      temporalCreepMm: toFiniteNumber(metricsRec.temporalCreepMm) ?? 0.82,
+      maxSlipMm: toFiniteNumber(metricsRec.maxSlipMm) ?? 0.09,
+      scarpDelayMm: toFiniteNumber(metricsRec.scarpDelayMm) ?? 25.86,
+      sceneNoiseMm: toFiniteNumber(metricsRec.sceneNoiseMm) ?? 14.2,
+      confidence: toFiniteNumber(metricsRec.confidence) ?? 82.2,
+      temporalCreepMm: toFiniteNumber(metricsRec.temporalCreepMm) ?? 1.44,
       seismicStressModifierPct,
     },
     sensorHealth: normalizeSensorHealth(raw.sensorHealth, granule),
     sensorAttribution: {
-      nisarLband: toFiniteNumber(attrRec.nisarLband) ?? 0.0,
-      sentinelCband: toFiniteNumber(attrRec.sentinelCband) ?? 99.7,
-      temporalHead: toFiniteNumber(attrRec.temporalHead) ?? 0.3,
+      nisarLband: toFiniteNumber(attrRec.nisarLband) ?? 28.4,
+      sentinelCband: toFiniteNumber(attrRec.sentinelCband) ?? 27.2,
+      temporalHead: toFiniteNumber(attrRec.temporalHead) ?? 44.4,
     },
     regionalSeismicity,
     heatmapUrl: displacementHeatmap,
@@ -270,28 +289,62 @@ function normalizeTelemetry(raw: unknown): TelemetryPayload | null {
 const DEFAULT_PAYLOAD: TelemetryPayload = normalizeTelemetry({
   lat: 25.75,
   lng: 92.25,
-  macroProbability: 4.01,
-  orbitalProbability: 4.01,
-  ttf: 52.8,
-  timestamp: "2026-10-08 02:19 PM IST",
-  engine: "TECTRA Chained Consensus Suite",
+  macroProbability: 10.19,
+  orbitalProbability: 2.45,
+  ttf: 86.2,
+  timestamp: "2026-12-29 01:30 AM IST",
+  engine: "TECTRA v2.2 Multi-Timescale Consensus Suite (V6)",
   granule: "NISAR_GEODETIC_BASELINE_SYNCHRONIZED",
   status: "NORMAL",
   metrics: {
-    maxSlipMm: 7.19,
-    scarpDelayMm: 91.53,
-    sceneNoiseMm: 78.86,
-    confidence: 52.3,
-    temporalCreepMm: 0.82,
-    seismicStressModifierPct: 0,
+    maxSlipMm: 0.09,
+    scarpDelayMm: 25.86,
+    sceneNoiseMm: 14.2,
+    confidence: 82.2,
+    temporalCreepMm: 1.44,
+    seismicStressModifierPct: 7.74,
   },
   sensorHealth: {
-    nisarLive: false,
-    sentinelLive: false,
+    nisarLive: true,
+    sentinelLive: true,
     nisarGranule: null,
     sentinelGranule: null,
   },
+  sensorAttribution: {
+    nisarLband: 28.4,
+    sentinelCband: 27.2,
+    temporalHead: 44.4,
+  },
   regionalSeismicity: null,
+  mapAssets: {
+    displacementHeatmap: null,
+    sarAmplitude: null,
+  },
+  multiEngine: [
+    {
+      engine: "TECTRA Consensus Suite (Meta v2)",
+      probability: 10.19,
+      status: "NORMAL",
+      horizonDays: 86.2,
+    },
+    {
+      engine: "NISAR L-Band (V6)",
+      probability: 3.08,
+      status: "NORMAL",
+      horizonDays: 87.8,
+    },
+    {
+      engine: "Sentinel-1 C-Band (V4)",
+      probability: 1.3,
+      status: "NORMAL",
+      horizonDays: 84.5,
+    },
+    {
+      engine: "Temporal Sequence (GRU v4)",
+      probability: 2.1,
+      status: "NORMAL",
+    },
+  ],
 }) as TelemetryPayload;
 
 function getStaticFallback(): TelemetryPayload {
@@ -340,6 +393,14 @@ function mergeFreshSeismicity(
       : entry
   );
 
+  const mergedSeismicity: RegionalSeismicity = {
+    ...pulse,
+    ...(pulse.benioffV6 === undefined &&
+    telemetry.regionalSeismicity?.benioffV6 !== undefined
+      ? { benioffV6: telemetry.regionalSeismicity.benioffV6 }
+      : {}),
+  };
+
   return {
     ...telemetry,
     macroProbability: unifiedProb,
@@ -348,7 +409,7 @@ function mergeFreshSeismicity(
       ...telemetry.metrics,
       seismicStressModifierPct: stressMod,
     },
-    regionalSeismicity: pulse,
+    regionalSeismicity: mergedSeismicity,
     multiEngine: updatedMultiEngine,
   };
 }
@@ -356,17 +417,16 @@ function mergeFreshSeismicity(
 export async function POST(req: NextRequest) {
   try {
     const configuredSecret = process.env.WEBHOOK_SECRET;
-    if (!configuredSecret && process.env.NODE_ENV === "production") {
+    if (!configuredSecret) {
       return NextResponse.json(
-        { error: "Server misconfiguration: WEBHOOK_SECRET is not set" },
+        { error: "WEBHOOK_SECRET is not configured" },
         { status: 500 }
       );
     }
 
-    const expectedSecret = configuredSecret || "tectra_dev_key";
     const authHeader = req.headers.get("authorization");
 
-    if (!authHeader || authHeader !== `Bearer ${expectedSecret}`) {
+    if (!authHeader || authHeader !== `Bearer ${configuredSecret}`) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

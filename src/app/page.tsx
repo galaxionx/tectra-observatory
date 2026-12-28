@@ -9,7 +9,7 @@ import Starfield from "@/components/ui/Starfield";
 const tectraSections = [
   {
     id: "hero",
-    badge: "01 // OBSERVATORY",
+    badge: "01 · OBSERVATORY",
     title: "Seeing through the\u00A0crust.",
     subtitle: "Dancing with the\u00A0SARs.",
     description:
@@ -22,7 +22,7 @@ const tectraSections = [
   },
   {
     id: "canopy",
-    badge: "02 // L-BAND MICROWAVE PHYSICS",
+    badge: "02 · L-BAND MICROWAVE PHYSICS",
     title: "Piercing the",
     subtitle: "Subtropical\u00A0Jungle",
     description:
@@ -43,7 +43,7 @@ const tectraSections = [
   },
   {
     id: "insar",
-    badge: "03 // GEODETIC INTERFEROMETRY",
+    badge: "03 · GEODETIC INTERFEROMETRY",
     title: "Millimeter Fault",
     subtitle: "Deformation\u00A0Tracking",
     description:
@@ -64,11 +64,11 @@ const tectraSections = [
   },
   {
     id: "ai-geodesy",
-    badge: "04 // AUTONOMOUS CONSENSUS",
+    badge: "04 · AUTONOMOUS CONSENSUS",
     title: "Dual AI & GNSS",
     subtitle: "Pre-Seismic\u00A0Intelligence",
     description:
-      "TECTRA V5 (NISAR Validated L2 GUNW V1) and V4 (Sentinel-1C/D 6-day dual constellation) run Bayesian cross-attention consensus gated against 16 GNSS stations and live Assam–Meghalaya micro-seismicity (NCS India, EMSC, USGS).",
+      "TECTRA V6 (4-channel NISAR L2 GUNW V1 with Copernicus GLO-30 DEM slope), companion V4 (Sentinel-1C/D 6-day dual constellation), Continuous-Time BiGRU v4, and Native-Masked Consensus Meta-Learner v2 fuse 16 GNSS stations with live NCS-India · EMSC · USGS micro-seismicity.",
     align: "center" as const,
     actions: [
       {

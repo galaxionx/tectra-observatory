@@ -52,7 +52,7 @@ export default function SatellitePassCard() {
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              NASA (NISAR)
+              NASA (NISAR · 12d)
             </button>
             <button
               type="button"
@@ -63,7 +63,7 @@ export default function SatellitePassCard() {
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              Europe (Sentinel-1)
+              Europe (S1-C/D · 6d)
             </button>
           </div>
         </div>
@@ -149,7 +149,7 @@ export default function SatellitePassCard() {
               <line x1="-14" y1="0" x2="-6" y2="0" stroke="#38BDF8" strokeWidth="2.5" />
               <line x1="6" y1="0" x2="14" y2="0" stroke="#38BDF8" strokeWidth="2.5" />
               <text x="0" y="-8" fill="#ffffff" fontSize="8" fontFamily="sans-serif" fontWeight="bold" textAnchor="middle">
-                Sentinel-1 (693 km)
+                Sentinel-1C/D (693 km)
               </text>
             </g>
 
@@ -180,10 +180,13 @@ export default function SatellitePassCard() {
           <div className="space-y-0.5">
             <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
               <Clock className="size-3.5 text-zinc-500" />
-              <span>NEXT SATELLITE PASS OVER ASSAM:</span>
+              <span>EST. NOMINAL REVISIT CYCLE:</span>
             </div>
             <div className="text-xl font-bold font-mono text-white tracking-tight">
               {String(countdown.hours).padStart(2, "0")}h {String(countdown.minutes).padStart(2, "0")}m {String(countdown.seconds).padStart(2, "0")}s
+            </div>
+            <div className="text-[10px] font-mono text-zinc-500">
+              Illustrative cadence · {selectedSat === "nisar" ? "NISAR 12-day repeat" : "Sentinel-1C/D 6-day dual constellation"}
             </div>
           </div>
 
@@ -197,8 +200,8 @@ export default function SatellitePassCard() {
 
         <p className="text-xs text-zinc-300 font-light leading-relaxed">
           {selectedSat === "nisar"
-            ? "NASA–ISRO NISAR uses long 24 cm microwave radar that cuts right through dense jungle foliage and clouds to measure bedrock movements directly."
-            : "Europe's Sentinel-1 radar bounces off tree leaves and canopies, providing helpful surface verification during clear, dry weather."}
+            ? "NASA–ISRO NISAR (12-day repeat) uses long 24 cm L-band radar conditioned on Copernicus GLO-30 DEM slope to penetrate forest canopy and isolate bedrock displacement."
+            : "Europe's Sentinel-1C/D dual constellation (6-day repeat) provides C-band surface cross-verification alongside the 15-minute NCS-India · EMSC · USGS seismic pulse."}
         </p>
       </CardContent>
     </Card>
