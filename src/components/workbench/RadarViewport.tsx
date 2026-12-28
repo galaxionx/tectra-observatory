@@ -7,6 +7,8 @@ interface RadarViewportProps {
   slipMm: number;
   realHeatmapSrc?: string | null;
   realAmplitudeSrc?: string | null;
+  isLiveBaseline?: boolean;
+  riskPct?: number;
 }
 
 interface CityPin {
@@ -48,22 +50,33 @@ const CITIES: CityPin[] = [
 export default function RadarViewport({
   slipMm,
   realHeatmapSrc,
-  realAmplitudeSrc,
+  isLiveBaseline = false,
+  riskPct = 0,
 }: RadarViewportProps) {
   const [sliderPos, setSliderPos] = useState<number>(50);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [activeCity, setActiveCity] = useState<CityPin | null>(null);
+  const [opticalError, setOpticalError] = useState<boolean>(false);
+  const [failedHeatmapSrc, setFailedHeatmapSrc] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const heatmapCanvasRef = useRef<HTMLCanvasElement>(null);
 
+  const useRealHeatmap = Boolean(
+    isLiveBaseline &&
+      realHeatmapSrc &&
+      realHeatmapSrc.trim().length > 0 &&
+      failedHeatmapSrc !== realHeatmapSrc
+  );
+
+  const heatmapOpacity = riskPct >= 80 ? 0.8 : riskPct >= 50 ? 0.65 : 0.45;
+
   const satelliteImageUrl =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=91.2,25.1,93.4,26.7&bboxSR=4326&imageSR=4326&size=1200,850&format=jpg&f=image";
 
-  // Procedural fallback heatmap when testing simulated slip
+  // Option 1 fallback: Crisp HTML5 Canvas Okada displacement overlay
   useEffect(() => {
-    // Only run procedural calculation if there is simulated slip or no real asset
-    if (realHeatmapSrc && slipMm === 0) return;
+    if (useRealHeatmap) return;
 
     const canvas = heatmapCanvasRef.current;
     if (!canvas) return;
@@ -72,12 +85,16 @@ export default function RadarViewport({
 
     const w = canvas.width;
     const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (slipMm <= 0.05) return;
+
     const imgData = ctx.createImageData(w, h);
     const data = imgData.data;
 
     // Calibrated NW-SE fault center & strike angle (~58.4° from horizontal)
     const cx = w * 0.625;
-    const cy = h * 0.50;
+    const cy = h * 0.5;
     const rad = (58.4 * Math.PI) / 180;
     const cosA = Math.cos(rad);
     const sinA = Math.sin(rad);
@@ -91,48 +108,58 @@ export default function RadarViewport({
         const alongFault = dx * cosA + dy * sinA;
         const acrossFault = -dx * sinA + dy * cosA;
 
-        const lockingDepth = 26.0;
+        const lockingDepth = 32.0;
         const shearFactor = Math.atan(acrossFault / lockingDepth) / (Math.PI / 2);
         const alongEnvelope = Math.exp(-Math.pow(alongFault / (w * 0.42), 2));
-        
+
         const localSlip = slipMm * shearFactor * alongEnvelope;
         const absSlip = Math.abs(localSlip);
 
-        let r = 0, g = 0, b = 0, a = 0;
+        // Keep near-zero displacement fully transparent so monochrome terrain stays razor-sharp
+        if (absSlip < 0.35) {
+          data[idx + 3] = 0;
+          continue;
+        }
 
-        if (absSlip < 1.0) {
-          r = 0;
-          g = Math.floor(180 + absSlip * 60);
-          b = Math.floor(220 + absSlip * 35);
-          a = Math.floor(20 + absSlip * 40);
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let alpha = 0;
+
+        if (absSlip < 10.0) {
+          const t = (absSlip - 0.35) / 9.65;
+          r = Math.floor(t * 95);
+          g = Math.floor(205 + t * 35);
+          b = Math.floor(255 - t * 65);
+          alpha = 0.06 + t * 0.39; // Ramps cleanly up to ~0.45 at 10 mm
         } else if (absSlip < 12.0) {
-          const t = (absSlip - 1.0) / 11.0;
-          r = Math.floor(t * 245);
-          g = Math.floor(190 + t * 40);
-          b = Math.floor((1 - t) * 180);
-          a = Math.floor(65 + t * 90);
+          const t = (absSlip - 10.0) / 2.0;
+          r = Math.floor(95 + t * 155);
+          g = Math.floor(240 - t * 72);
+          b = Math.floor(190 - t * 170);
+          alpha = 0.45 + t * 0.13; // Bridges cleanly to ~0.58 at 12 mm
         } else {
-          const t = Math.min(1.0, (absSlip - 12.0) / 22.0);
+          const t = Math.min(1.0, (absSlip - 12.0) / 18.0);
           r = 255;
-          g = Math.floor((1 - t) * 158);
-          b = Math.floor((1 - t) * 20);
-          a = Math.floor(155 + t * 75);
+          g = Math.floor(168 - t * 126);
+          b = Math.floor(20 + t * 34);
+          alpha = 0.58 + t * 0.27; // Ramps up to ~0.85 at high slip
         }
 
-        if (slipMm > 3) {
-          const fringeWave = 0.5 + 0.5 * Math.sin(absSlip * 0.65);
-          a = Math.floor(a * (0.85 + 0.15 * fringeWave));
-        }
+        // Subtle interferometric phase-wrap contour bands on active deformation lobes
+        const fringeIntensity = absSlip >= 12.0 ? 0.38 : 0.28;
+        const fringeWave = 0.5 + 0.5 * Math.sin(absSlip * 1.25);
+        const modulatedAlpha = alpha * (1 - fringeIntensity + fringeIntensity * fringeWave);
 
         data[idx] = r;
         data[idx + 1] = g;
         data[idx + 2] = b;
-        data[idx + 3] = a;
+        data[idx + 3] = Math.min(255, Math.max(0, Math.round(modulatedAlpha * 255)));
       }
     }
 
     ctx.putImageData(imgData, 0, 0);
-  }, [slipMm, realHeatmapSrc]);
+  }, [slipMm, useRealHeatmap]);
 
   const handleMove = useCallback((clientX: number) => {
     if (!containerRef.current) return;
@@ -197,12 +224,21 @@ export default function RadarViewport({
         >
           {/* BASE LAYER: Optical Satellite Photography */}
           <div className="absolute inset-0">
-            <img
-              src={satelliteImageUrl}
-              alt="Northeast India Optical Satellite"
-              className="w-full h-full object-cover"
-              loading="eager"
-            />
+            {opticalError ? (
+              <div className="w-full h-full bg-[radial-gradient(circle_at_60%_50%,#0c2033_0%,#050911_70%)] flex items-end justify-start p-3">
+                <span className="text-[10px] font-mono text-zinc-400 bg-black/70 px-2 py-1 rounded border border-white/10">
+                  Optical basemap unavailable
+                </span>
+              </div>
+            ) : (
+              <img
+                src={satelliteImageUrl}
+                alt="Northeast India Optical Satellite"
+                className="w-full h-full object-cover"
+                loading="eager"
+                onError={() => setOpticalError(true)}
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 pointer-events-none" />
 
             <div className="absolute top-3 left-3 px-2.5 py-1 rounded bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-mono text-zinc-200">
@@ -210,42 +246,47 @@ export default function RadarViewport({
             </div>
           </div>
 
-          {/* OVERLAY LAYER: NISAR Radar Backscatter + InSAR Displacement */}
+          {/* OVERLAY LAYER: Crisp Grayscale Radar Backdrop + Okada Displacement Canvas */}
           <div
             className="absolute inset-0 overflow-hidden"
             style={{ clipPath: `inset(0 0 0 ${sliderPos}%)` }}
           >
-            {/* 1. Radar Amplitude Imagery: Uses real Kaggle asset if available, else filtered optical */}
-            {realAmplitudeSrc && slipMm === 0 ? (
-              <img
-                src={realAmplitudeSrc}
-                alt="Direct NISAR SAR Amplitude"
-                className="w-full h-full object-cover"
-              />
+            {/* 1. Radar Amplitude Backdrop: Always high-resolution monochrome satellite imagery */}
+            {opticalError ? (
+              <div className="w-full h-full bg-[#020814]" />
             ) : (
               <>
                 <img
                   src={satelliteImageUrl}
                   alt="NISAR Radar Backscatter Amplitude"
-                  className="w-full h-full object-cover filter grayscale contrast-[1.65] brightness-[0.52]"
+                  className="w-full h-full object-cover"
+                  style={{ filter: "grayscale(100%) contrast(1.45) brightness(0.75)" }}
+                  onError={() => setOpticalError(true)}
                 />
-                <div className="absolute inset-0 bg-[#020b18]/40 pointer-events-none mix-blend-multiply" />
+                <div className="absolute inset-0 bg-[#020b18]/30 pointer-events-none mix-blend-multiply" />
               </>
             )}
 
-            {/* 2. Displacement Heatmap: Uses real Kaggle InSAR PNG if available, else procedural canvas */}
-            {realHeatmapSrc && slipMm === 0 ? (
+            {/* 2. Option 2 (Primary real Kaggle InSAR heatmap) or Option 1 (Okada canvas fallback) */}
+            {useRealHeatmap && realHeatmapSrc ? (
               <img
                 src={realHeatmapSrc}
-                alt="Kaggle InSAR Displacement Heatmap"
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none mix-blend-screen"
+                alt="NISAR InSAR Displacement Heatmap"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover mix-blend-screen"
+                style={{ opacity: heatmapOpacity }}
+                onError={() => setFailedHeatmapSrc(realHeatmapSrc ?? null)}
+                onLoad={(e) => {
+                  if (e.currentTarget.naturalWidth === 0) {
+                    setFailedHeatmapSrc(realHeatmapSrc ?? null);
+                  }
+                }}
               />
             ) : (
               <canvas
                 ref={heatmapCanvasRef}
-                width={384}
-                height={288}
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none mix-blend-screen"
+                width={480}
+                height={360}
+                className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
               />
             )}
 

@@ -2,16 +2,17 @@
 
 import React, { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Download, CheckCircle2, Database, ExternalLink } from "lucide-react";
+import { Download, CheckCircle2 } from "lucide-react";
+import type { TelemetryPayload } from "@/lib/telemetry-types";
 
 interface TelemetrySyncCardProps {
   lastUpdated?: string;
   cycleSeconds?: number;
-  livePayload?: any;
+  livePayload?: TelemetryPayload | null;
 }
 
 export default function TelemetrySyncCard({
-  lastUpdated = "14:28 IST (Scheduled Cycle)",
+  lastUpdated = "Scheduled Cycle",
   cycleSeconds = 235,
   livePayload,
 }: TelemetrySyncCardProps) {
@@ -55,8 +56,10 @@ export default function TelemetrySyncCard({
             <span className="text-zinc-200 font-medium truncate block">NASA Earthdata · ASF</span>
           </div>
           <div className="space-y-0.5 text-right">
-            <span className="text-[10px] text-zinc-500 uppercase block">RUNNER CYCLE</span>
-            <span className="text-zinc-200 font-medium">Completed in {cycleSeconds}s</span>
+            <span className="text-[10px] text-zinc-500 uppercase block">LAST UPDATED</span>
+            <span className="text-zinc-200 font-medium truncate block" title={lastUpdated}>
+              {lastUpdated || `Completed in ${cycleSeconds}s`}
+            </span>
           </div>
           <div className="space-y-0.5">
             <span className="text-[10px] text-zinc-500 uppercase block">SAR BANDWIDTH</span>

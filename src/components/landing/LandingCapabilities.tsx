@@ -38,7 +38,7 @@ export default function LandingCapabilities() {
               Sub-Canopy Penetration
             </h3>
             <p className="text-xs text-[#8A99AD] leading-relaxed font-sans">
-              Sentinel-1 C-band decorrelates in dense subtropical vegetation. NISAR L-band pulses pierce directly through Northeast India’s thick rainforest canopy to track bedrock motion.
+              Sentinel-1C/D C-band (6-day dual constellation) decorrelates in dense subtropical vegetation. NISAR Validated L-band (L2 GUNW V1) pulses pierce directly through Northeast India’s thick rainforest canopy to track bedrock motion.
             </p>
           </div>
 
@@ -84,7 +84,7 @@ export default function LandingCapabilities() {
               Deep Inversion Intelligence
             </h3>
             <p className="text-xs text-[#8A99AD] leading-relaxed font-sans">
-              TECTRA V5 (NISAR) and V4 (Sentinel-1) engines cross-validate macro-rupture probability and Time-To-Failure horizons against 16 continuous GNSS ground sensor stations.
+              TECTRA V5 (NISAR L2 GUNW V1) and V4 (Sentinel-1C/D) engines apply Bayesian false-alarm veto masking and fuse live micro-seismicity (NCS India, EMSC, USGS) alongside 16 continuous GNSS ground stations.
             </p>
           </div>
 

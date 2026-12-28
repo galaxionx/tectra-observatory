@@ -68,7 +68,7 @@ const tectraSections = [
     title: "Dual AI & GNSS",
     subtitle: "Pre-Seismic\u00A0Intelligence",
     description:
-      "TECTRA V5 (NISAR) and V4 (Sentinel-1) engines run continuous cross-attention inference against 16 permanent ground GPS stations, predicting crustal Time-To-Failure horizons.",
+      "TECTRA V5 (NISAR Validated L2 GUNW V1) and V4 (Sentinel-1C/D 6-day dual constellation) run Bayesian cross-attention consensus gated against 16 GNSS stations and live Assam–Meghalaya micro-seismicity (NCS India, EMSC, USGS).",
     align: "center" as const,
     actions: [
       {
@@ -105,7 +105,7 @@ export default function Home() {
             <span>NASA Space Apps 2026</span>
           </div>
           <div className="text-[11px] text-[#8A99AD] tracking-wide">
-            NISAR L-Band &amp; Sentinel-1 C-Band Geodetic Observatory
+            NISAR Validated L-Band, Sentinel-1C/D C-Band &amp; Live Seismic Observatory
           </div>
         </div>
       </footer>

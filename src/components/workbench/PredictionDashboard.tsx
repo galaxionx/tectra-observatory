@@ -3,26 +3,13 @@
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Shield, Radio, Activity, GitFork } from "lucide-react";
-
-interface MultiEngineEntry {
-  engine: string;
-  probability: number;
-  status: string;
-}
-
-interface SensorAttribution {
-  nisarLband: number;
-  sentinelCband: number;
-  temporalHead: number;
-}
-
-interface MetricsPayload {
-  maxSlipMm?: number;
-  scarpDelayMm?: number;
-  sceneNoiseMm?: number;
-  confidence?: number;
-  temporalCreepMm?: number;
-}
+import {
+  deriveHazardStatus,
+  getStatusColor,
+  type MultiEngineEntry,
+  type SensorAttribution,
+  type TelemetryMetrics,
+} from "@/lib/telemetry-types";
 
 interface PredictionDashboardProps {
   riskPct: number;
@@ -32,7 +19,7 @@ interface PredictionDashboardProps {
   sentinelStatus?: string;
   multiEngine?: MultiEngineEntry[];
   sensorAttribution?: SensorAttribution;
-  metrics?: MetricsPayload;
+  metrics?: Partial<TelemetryMetrics>;
 }
 
 export default function PredictionDashboard({
@@ -45,7 +32,8 @@ export default function PredictionDashboard({
   sensorAttribution,
   metrics,
 }: PredictionDashboardProps) {
-  const norm = Math.min(1, Math.max(0, (riskPct - 10) / 85));
+  // Keep wave subtly visible even at low baseline risk %
+  const norm = Math.max(0.06, Math.min(1, riskPct / 95));
 
   const peakY = 68 - norm * 46;
   const dipY = 82 + norm * 8;
@@ -61,16 +49,46 @@ export default function PredictionDashboard({
 
   const areaPath = `${wavePath} L 386 110 L 0 110 Z`;
 
+  const hazardTier = deriveHazardStatus(riskPct);
+
   const getStatusBadgeStyle = (status: string) => {
-    switch (status?.toUpperCase()) {
-      case "CRITICAL":
-        return "text-[#FF2A36] border-[#FF2A36]/40 bg-[#FF2A36]/10";
-      case "ADVISORY":
-        return "text-[#F59E0B] border-[#F59E0B]/40 bg-[#F59E0B]/10";
-      default:
-        return "text-[#00F0FF] border-[#00F0FF]/40 bg-[#00F0FF]/10";
-    }
+    const color = getStatusColor(status);
+    return {
+      color,
+      borderColor: `${color}66`,
+      backgroundColor: `${color}1A`,
+    };
   };
+
+  // Normalize trust bar segments so they strictly sum to <= 100%
+  const trustSegments = (() => {
+    if (!sensorAttribution) return [];
+    const items = [
+      {
+        key: "nisar",
+        value: Math.max(0, sensorAttribution.nisarLband),
+        className: "bg-[#00F0FF] transition-all duration-500",
+        title: `NASA Deep Radar: ${sensorAttribution.nisarLband}%`,
+      },
+      {
+        key: "sentinel",
+        value: Math.max(0, sensorAttribution.sentinelCband),
+        className: "bg-zinc-300 transition-all duration-500",
+        title: `European Surface Radar: ${sensorAttribution.sentinelCband}%`,
+      },
+      {
+        key: "temporal",
+        value: Math.max(0, sensorAttribution.temporalHead),
+        className: "bg-[#F59E0B] transition-all duration-500",
+        title: `Past History: ${sensorAttribution.temporalHead}%`,
+      },
+    ];
+    const total = items.reduce((sum, item) => sum + item.value, 0);
+    if (total <= 0) return [];
+    return items
+      .filter((item) => item.value > 0)
+      .map((item) => ({ ...item, widthPct: (item.value / total) * 100 }));
+  })();
 
   // Convert technical engine names to plain English for the public
   const formatEngineName = (name: string) => {
@@ -108,7 +126,7 @@ export default function PredictionDashboard({
           </div>
 
           <h2 className="mt-4 text-center text-xl font-medium text-white tracking-tight">
-            {riskPct < 30 ? "Normal & Stable Ground" : riskPct < 65 ? "Minor Ground Creep Detected" : "Elevated Risk of Ground Movement"}
+            {hazardTier === "NORMAL" ? "Normal & Stable Ground" : hazardTier === "ADVISORY" ? "Minor Ground Creep Detected" : "Elevated Risk of Ground Movement"}
           </h2>
           <p className="mt-2 text-center text-xs text-zinc-400 font-light leading-relaxed max-w-sm mx-auto">
             {explanation}
@@ -208,21 +226,14 @@ export default function PredictionDashboard({
                   </span>
                 </div>
                 <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden flex">
-                  <div
-                    style={{ width: `${Math.max(1, sensorAttribution.nisarLband)}%` }}
-                    className="bg-[#00F0FF] transition-all duration-500"
-                    title={`NASA Deep Radar: ${sensorAttribution.nisarLband}%`}
-                  />
-                  <div
-                    style={{ width: `${Math.max(1, sensorAttribution.sentinelCband)}%` }}
-                    className="bg-zinc-300 transition-all duration-500"
-                    title={`European Surface Radar: ${sensorAttribution.sentinelCband}%`}
-                  />
-                  <div
-                    style={{ width: `${Math.max(1, sensorAttribution.temporalHead)}%` }}
-                    className="bg-[#F59E0B] transition-all duration-500"
-                    title={`Past History: ${sensorAttribution.temporalHead}%`}
-                  />
+                  {trustSegments.map((seg) => (
+                    <div
+                      key={seg.key}
+                      style={{ width: `${seg.widthPct}%` }}
+                      className={seg.className}
+                      title={seg.title}
+                    />
+                  ))}
                 </div>
               </div>
             )}
@@ -247,7 +258,10 @@ export default function PredictionDashboard({
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-white font-semibold">{item.probability.toFixed(1)}%</span>
-                      <span className={`text-[9px] px-1.5 py-0.2 rounded border font-sans uppercase ${getStatusBadgeStyle(item.status)}`}>
+                      <span
+                        className="text-[9px] px-1.5 py-0.2 rounded border font-sans uppercase"
+                        style={getStatusBadgeStyle(item.status)}
+                      >
                         {item.status}
                       </span>
                     </div>

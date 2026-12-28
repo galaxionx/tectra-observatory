@@ -2,6 +2,7 @@
   "lat": 25.75,
   "lng": 92.25,
   "macroProbability": 4.01,
+  "orbitalProbability": 4.01,
   "ttf": 52.8,
   "timestamp": "2026-10-08 02:19 PM IST",
   "engine": "TECTRA Chained Consensus Suite",
@@ -12,8 +13,16 @@
     "scarpDelayMm": 91.53,
     "sceneNoiseMm": 78.86,
     "confidence": 52.3,
-    "temporalCreepMm": 0.82
+    "temporalCreepMm": 0.82,
+    "seismicStressModifierPct": 0.0
   },
+  "sensorHealth": {
+    "nisarLive": true,
+    "sentinelLive": false,
+    "nisarGranule": "NISAR_L2_PR_GUNW_025_091_D_076_026_2000_SH_20260714T123423_20260714T123457_20260726T123422_20260726T123457_P05023_N_F_J_001.h5",
+    "sentinelGranule": null
+  },
+  "regionalSeismicity": null,
   "sensorAttribution": {
     "nisarLband": 0.0,
     "sentinelCband": 99.7,
