@@ -1,0 +1,37 @@
+name: TECTRA 15-Min Seismicity Pulse
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tectra-seismicity-pulse
+  cancel-in-progress: false
+
+jobs:
+  ping-seismicity:
+    name: Refresh Live Assam-Meghalaya Seismicity Cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Ping /api/seismicity (bypass Edge CDN, hit Upstash SWR)
+        run: |
+          set -euo pipefail
+          TS=$(date +%s)
+          URL="https://tectra-observatory.vercel.app/api/seismicity?pulse=${TS}"
+          RESPONSE=$(curl -fsS --max-time 30 --retry 2 --retry-delay 5 "$URL")
+          echo "$RESPONSE" | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          print('Sources:', ', '.join(d.get('sources', [])))
+          print('14d / 48h Events:', d.get('events14d'), '/', d.get('events48h'))
+          print('Max Mag 14d:', d.get('maxMag14d'), '| b-Value:', d.get('bValue'))
+          print('Stress Modifier:', f\"+{d.get('stressModifierPct', 0)}%\")
+          print('Latest:', d.get('latestEvent'))
+          print('FetchedAt:', d.get('fetchedAt'), '| CacheHit:', d.get('cacheHit'), '| Stale:', d.get('stale'))
+          "
