@@ -123,29 +123,41 @@ export default function RegionalSeismicityCard({
               </div>
             </div>
 
-            {activeOef && (
-              <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
-                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
-                  <div className="text-zinc-500">b+ (14D)</div>
-                  <div className="text-white font-semibold text-xs">
-                    {activeOef.bPositive !== null ? activeOef.bPositive.toFixed(2) : "—"}
+            {activeOef && (() => {
+              const cleanDcfs =
+                Math.abs(activeOef.dcfsTotalKpa) < 0.005 ? 0 : activeOef.dcfsTotalKpa;
+              const dcfsText =
+                cleanDcfs === 0
+                  ? "0.00 kPa"
+                  : `${cleanDcfs > 0 ? "+" : ""}${cleanDcfs.toFixed(2)} kPa`;
+              return (
+                <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
+                  <div
+                    className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2"
+                    title="van der Elst (2021) b+ requires at least 10 consecutive positive-difference tremor pairs within 14 days."
+                  >
+                    <div className="text-zinc-500">b+ (14D)</div>
+                    <div className="text-white font-semibold text-xs">
+                      {activeOef.bPositive !== null
+                        ? activeOef.bPositive.toFixed(2)
+                        : "— (low n)"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
+                    <div className="text-zinc-500">ΔCFS</div>
+                    <div className="text-white font-semibold text-xs">
+                      {dcfsText}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
+                    <div className="text-zinc-500">SH · DP</div>
+                    <div className="text-white font-semibold text-xs">
+                      {activeOef.shallowCount14d} · {activeOef.deepCount14d}
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
-                  <div className="text-zinc-500">ΔCFS</div>
-                  <div className="text-white font-semibold text-xs">
-                    {activeOef.dcfsTotalKpa >= 0 ? "+" : ""}
-                    {activeOef.dcfsTotalKpa.toFixed(2)} kPa
-                  </div>
-                </div>
-                <div className="rounded-lg border border-white/[0.06] bg-black/40 px-2.5 py-2">
-                  <div className="text-zinc-500">SH · DP</div>
-                  <div className="text-white font-semibold text-xs">
-                    {activeOef.shallowCount14d} · {activeOef.deepCount14d}
-                  </div>
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             <p className="text-[11px] text-zinc-500">
               Live feed via NCS-India · EMSC · USGS · Updated every 15 mins

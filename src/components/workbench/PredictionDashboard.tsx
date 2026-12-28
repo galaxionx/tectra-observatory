@@ -7,8 +7,6 @@ import {
   deriveHazardStatus,
   getStatusColor,
   type MultiEngineEntry,
-  type OefForecast,
-  type OefVerificationStats,
   type SensorAttribution,
   type TelemetryHistoryPoint,
   type TelemetryMetrics,
@@ -23,9 +21,7 @@ interface PredictionDashboardProps {
   multiEngine?: MultiEngineEntry[];
   sensorAttribution?: SensorAttribution;
   metrics?: Partial<TelemetryMetrics>;
-  oefForecast?: OefForecast | null;
   telemetryHistory?: TelemetryHistoryPoint[];
-  oefVerification?: OefVerificationStats | null;
 }
 
 export default function PredictionDashboard({
@@ -37,9 +33,7 @@ export default function PredictionDashboard({
   multiEngine,
   sensorAttribution,
   metrics,
-  oefForecast,
   telemetryHistory = [],
-  oefVerification,
 }: PredictionDashboardProps) {
   const norm = Math.max(0.06, Math.min(1, riskPct / 95));
   const peakY = 68 - norm * 46;
@@ -126,20 +120,11 @@ export default function PredictionDashboard({
     return name;
   };
 
-  const bssBadgeLabel = (() => {
-    if (!oefVerification) return "LEDGER: 0/3 WINDOWS";
-    if (oefVerification.bss24h !== null) {
-      const sign = oefVerification.bss24h >= 0 ? "+" : "";
-      return `VERIFIED BSS ${sign}${oefVerification.bss24h.toFixed(2)}`;
-    }
-    return `LEDGER: ${oefVerification.scored24hCount}/3 WINDOWS`;
-  })();
-
   return (
     <div className="flex flex-col gap-4">
-      {/* CARD 1: Current Risk Status + ETAS-i v1.2 Short-Term Forecast Strip */}
+      {/* CARD 1: Current Risk Status */}
       <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md">
-        <CardContent className="relative m-auto size-fit pt-6 pb-6 text-center w-full px-5">
+        <CardContent className="relative m-auto size-fit pt-6 pb-6 text-center">
           <div className="relative flex h-24 w-64 items-center mx-auto">
             <svg
               className="absolute inset-0 size-full text-zinc-800 transition-colors duration-500"
@@ -171,37 +156,6 @@ export default function PredictionDashboard({
           {typeof metrics?.confidence === "number" && (
             <div className="mt-3 text-[11px] font-mono text-zinc-500">
               Confidence Level: <span className="text-zinc-300 font-semibold">{metrics.confidence.toFixed(1)}%</span>
-            </div>
-          )}
-
-          {oefForecast && (
-            <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2">
-              <div className="flex items-center justify-between text-[9.5px] font-mono text-zinc-500">
-                <span>SHORT-TERM {oefForecast.modelVersion.toUpperCase()}</span>
-                <span className="px-1.5 py-0.2 rounded border border-white/10 bg-white/[0.03] text-zinc-300">
-                  {bssBadgeLabel}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-left">
-                {[
-                  { label: "24H M3.0+", data: oefForecast.m3_24h },
-                  { label: "7D M3.0+", data: oefForecast.m3_7d },
-                  { label: "7D M4.0+", data: oefForecast.m4_7d },
-                ].map((h) => (
-                  <div
-                    key={h.label}
-                    className="rounded-lg border border-white/[0.07] bg-black/40 px-2.5 py-2 font-mono"
-                  >
-                    <div className="text-[9px] text-zinc-500">{h.label}</div>
-                    <div className="text-sm font-semibold text-white">
-                      {h.data.probPct.toFixed(1)}%
-                    </div>
-                    <div className="text-[9px] text-zinc-400">
-                      E={h.data.expectedCount.toFixed(2)}
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           )}
         </CardContent>

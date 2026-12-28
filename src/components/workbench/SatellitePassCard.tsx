@@ -237,28 +237,28 @@ export default function SatellitePassCard() {
             </h3>
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-white/10 text-xs">
+          <div className="inline-flex shrink-0 p-0.5 rounded-lg bg-zinc-900 border border-white/10 text-xs">
             <button
               type="button"
               onClick={() => setSelectedSat("nisar")}
-              className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedSat === "nisar"
                   ? "bg-zinc-800 text-[#00F0FF] shadow-sm font-semibold"
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              NASA (NISAR · 12d)
+              NISAR · 12d
             </button>
             <button
               type="button"
               onClick={() => setSelectedSat("sentinel")}
-              className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedSat === "sentinel"
                   ? "bg-zinc-800 text-white shadow-sm font-semibold"
                   : "text-zinc-400 hover:text-white"
               }`}
             >
-              Europe (S1-C/D · 6d)
+              S1-C/D · 6d
             </button>
           </div>
         </div>

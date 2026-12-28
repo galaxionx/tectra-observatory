@@ -176,8 +176,8 @@ export default function CrustalDepthCard({
             <span className="absolute top-1 right-1.5 text-[8px] font-mono text-zinc-400">0 km</span>
             <span className="absolute top-[22%] right-1.5 text-[8px] font-mono text-[#FF2A36] font-semibold">15 km</span>
             <span
-              className="absolute left-1.5 text-[7.5px] font-mono text-[#00F0FF]/80 bg-black/60 px-1 rounded"
-              style={{ top: "49%" }}
+              className="absolute left-1.5 right-1.5 -translate-y-full pb-0.5 text-[6.8px] leading-none font-mono text-[#00F0FF]/85 pointer-events-none truncate"
+              style={{ top: `${(boundaryY / 250) * 100}%` }}
             >
               SHALLOW CRUST · DEEP SLAB (35 km)
             </span>

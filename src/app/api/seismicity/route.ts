@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   redis,
   SEISMICITY_KEY,
@@ -203,5 +203,65 @@ export async function GET() {
         // Lock auto-expires in 45s
       }
     }
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const configuredSecret = process.env.WEBHOOK_SECRET;
+  if (!configuredSecret) {
+    return NextResponse.json(
+      { ok: false, error: "WEBHOOK_SECRET is not configured" },
+      { status: 500 }
+    );
+  }
+
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader || authHeader !== `Bearer ${configuredSecret}`) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const live = await fetchLiveRegionalSeismicity();
+    if (live.sources.length === 0 || live.sources[0] === "NONE") {
+      return NextResponse.json(
+        { ok: false, error: "All seismic upstreams unreachable" },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    let ledgerEntries: number | null = null;
+    if (redis) {
+      try {
+        await redis.set(SEISMICITY_KEY, JSON.stringify(live));
+      } catch (err) {
+        console.warn("[TECTRA Seismicity] POST Redis cache write failed:", err);
+      }
+      const [, ledgerRes] = await Promise.allSettled([
+        recordHistoryPoint(live, live.oefForecast),
+        updateAndScoreLedger(live.oefForecast, live.recentEvents),
+      ]);
+      if (ledgerRes.status === "fulfilled" && ledgerRes.value) {
+        ledgerEntries = ledgerRes.value.totalIssued;
+      }
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        events14d: live.events14d,
+        events48h: live.events48h,
+        pM3_24h: live.oefForecast?.m3_24h.probPct ?? null,
+        pM4_7d: live.oefForecast?.m4_7d.probPct ?? null,
+        ledgerEntries,
+        updatedAtUtc: live.fetchedAt ?? new Date().toISOString(),
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    console.error("[TECTRA Seismicity] POST pulse error:", err);
+    return NextResponse.json(
+      { ok: false, error: "Internal Server Error", details: String(err) },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
   }
 }

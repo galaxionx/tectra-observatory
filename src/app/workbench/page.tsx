@@ -9,6 +9,7 @@ import ScenarioSelector, { PresetMode } from "@/components/workbench/ScenarioSel
 import RadarViewport from "@/components/workbench/RadarViewport";
 import PredictionDashboard from "@/components/workbench/PredictionDashboard";
 import PlateVelocityCard from "@/components/workbench/PlateVelocityCard";
+import ShortTermForecastCard from "@/components/workbench/ShortTermForecastCard";
 import RegionalSeismicityCard from "@/components/workbench/RegionalSeismicityCard";
 import CrustalDepthCard from "@/components/workbench/CrustalDepthCard";
 import SatellitePassCard from "@/components/workbench/SatellitePassCard";
@@ -387,9 +388,7 @@ export default function WorkbenchPage() {
               multiEngine={metrics.multiEngine}
               sensorAttribution={metrics.sensorAttribution}
               metrics={metrics.metricsPayload}
-              oefForecast={activeOefForecast}
               telemetryHistory={liveData?.telemetryHistory ?? []}
-              oefVerification={liveData?.oefVerification ?? null}
             />
 
             <TelemetrySyncCard
@@ -408,8 +407,21 @@ export default function WorkbenchPage() {
           </div>
         </div>
 
-        {/* FULL-WIDTH LIVE EARTHQUAKE MONITOR */}
-        <div className="mt-8">
+        {/* FULL-WIDTH SHORT-TERM ETAS-i v1.2 RADIAL DIAL FORECAST */}
+        <div className="mt-8 space-y-6">
+          <ShortTermForecastCard
+            oefForecast={activeOefForecast}
+            oefVerification={liveData?.oefVerification ?? null}
+            scenarioLabel={
+              preset === "historical_2021"
+                ? "SCENARIO REPLAY"
+                : preset === "simulate"
+                ? "SIMULATED STRESS"
+                : undefined
+            }
+          />
+
+          {/* FULL-WIDTH LIVE EARTHQUAKE MONITOR */}
           <RegionalSeismicityCard
             seismicity={activeSeismicity}
             oefForecast={activeOefForecast}
