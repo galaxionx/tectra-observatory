@@ -14,6 +14,15 @@ function getDepthDotColor(mag: number): string {
   return "#00F0FF";
 }
 
+const SVG_W = 600;
+const SVG_H = 310;
+const PAD_L = 16;
+const PAD_R = 46;
+const PAD_T = 12;
+const PAD_B = 24;
+const PLOT_W = SVG_W - PAD_L - PAD_R;
+const PLOT_H = SVG_H - PAD_T - PAD_B;
+
 export default function CrustalDepthCard({
   recentEvents = [],
 }: CrustalDepthCardProps) {
@@ -28,27 +37,27 @@ export default function CrustalDepthCard({
     {
       title: "Surface Soil & River Sand",
       color: "text-amber-200/90",
-      desc: "Loose alluvial mud and river silt that gently dampens surface vibrations.",
+      desc: "Alluvial river silt damping surface vibration near the valley floor.",
     },
     {
       title: "Hard Granite Bedrock",
       color: "text-zinc-300",
-      desc: "Solid crystalline granite basement under intense friction with zero elasticity.",
+      desc: "Rigid crystalline crust storing elastic stress under friction.",
     },
     {
       title: "Earthquake Nucleation Zone",
       color: "text-[#FF2A36]",
-      desc: "The locked seismogenic horizon where crustal friction accumulates and suddenly snaps.",
+      desc: "Locked seismogenic zone (13.5–16.5 km) where Kopili friction ruptures.",
     },
     {
       title: "Lower Crust & Transition",
       color: "text-zinc-300",
-      desc: "Warming crustal root above the 35 km shallow-crust vs. deep-slab boundary.",
+      desc: "Warming crustal root sitting above the 35 km slab boundary.",
     },
     {
       title: "Indo-Burmese Deep Slab",
       color: "text-[#00F0FF]",
-      desc: "Subducting lithospheric slab (> 35 km) exhibiting weaker surface Coulomb coupling to Kopili.",
+      desc: "Subducting slab (> 35 km) with weaker surface Coulomb coupling.",
     },
   ];
 
@@ -63,212 +72,254 @@ export default function CrustalDepthCard({
       ? layers[3]
       : layers[4];
 
-  const depthToY = (d: number) => Math.min(244, Math.max(6, (d / 65) * 250));
-  const distToX = (distKm: number) => Math.min(94, Math.max(6, 6 + (distKm / 250) * 88));
+  const depthToY = (d: number) => PAD_T + Math.min(PLOT_H, Math.max(0, (d / 65) * PLOT_H));
+  const distToX = (distKm: number) => PAD_L + Math.min(PLOT_W, Math.max(0, (distKm / 250) * PLOT_W));
   const boundaryY = depthToY(35);
 
   return (
-    <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md flex flex-col justify-between">
-      <CardContent className="p-6 space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-          <div className="space-y-0.5">
-            <div className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider">
-              UNDERGROUND STRATIGRAPHY
+    <Card className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/70 backdrop-blur-md text-zinc-100 h-full flex flex-col">
+      <CardContent className="p-6 flex flex-col flex-1 gap-4">
+        {/* Header Row */}
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/[0.08]">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider truncate">
+              0–65 KM CRUSTAL DEPTH &amp; TREMOR PROFILE
             </div>
-            <h3 className="text-base font-medium text-white tracking-tight">
+            <h2 className="text-lg font-medium text-white tracking-tight">
               Vertical Crustal Depth Slicer
-            </h3>
+            </h2>
           </div>
-          <span className="text-xs font-mono font-semibold text-white px-2 py-0.5 rounded border border-white/10 bg-white/5">
+          <span className="text-sm font-mono font-semibold text-white px-2.5 py-1 rounded border border-white/10 bg-white/5 whitespace-nowrap shrink-0">
             {depth.toFixed(1)} km Deep
           </span>
         </div>
 
-        <div className="grid grid-cols-12 gap-5 items-center">
-          <div className="col-span-5 relative h-64 rounded-xl border border-white/10 bg-black/70 overflow-hidden select-none">
-            <svg
-              className="w-full h-full"
-              viewBox="0 0 100 250"
-              preserveAspectRatio="none"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <defs>
-                <linearGradient id="soilColGrad" x1="0" y1="0" x2="0" y2="12" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#4A3423" />
-                  <stop offset="1" stopColor="#2E1F14" />
-                </linearGradient>
-                <linearGradient id="graniteColGrad" x1="0" y1="12" x2="0" y2="135" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#2A2E38" />
-                  <stop offset="1" stopColor="#181B22" />
-                </linearGradient>
-                <linearGradient id="ductileColGrad" x1="0" y1="135" x2="0" y2="250" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#131926" />
-                  <stop offset="1" stopColor="#070B12" />
-                </linearGradient>
-              </defs>
+        {/* Full-Width Tall Cross-Section Canvas */}
+        <div className="relative w-full flex-1 min-h-[300px] flex flex-col rounded-xl border border-white/10 bg-[#05080F] overflow-hidden select-none">
+          <svg
+            className="w-full h-full block flex-1"
+            viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+            preserveAspectRatio="xMidYMid meet"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="soilWideGrad" x1="0" y1={PAD_T} x2="0" y2={depthToY(3)} gradientUnits="userSpaceOnUse">
+                <stop stopColor="#4A3423" />
+                <stop offset="1" stopColor="#2E1F14" />
+              </linearGradient>
+              <linearGradient id="graniteWideGrad" x1="0" y1={depthToY(3)} x2="0" y2={boundaryY} gradientUnits="userSpaceOnUse">
+                <stop stopColor="#232834" />
+                <stop offset="1" stopColor="#141821" />
+              </linearGradient>
+              <linearGradient id="slabWideGrad" x1="0" y1={boundaryY} x2="0" y2={PAD_T + PLOT_H} gradientUnits="userSpaceOnUse">
+                <stop stopColor="#0E1523" />
+                <stop offset="1" stopColor="#060A11" />
+              </linearGradient>
+            </defs>
 
-              <rect x="0" y="0" width="100" height={depthToY(3)} fill="url(#soilColGrad)" />
-              <rect x="0" y="0" width="100" height="3" fill="#2E7D32" />
-              <rect x="0" y={depthToY(3)} width="100" height={boundaryY - depthToY(3)} fill="url(#graniteColGrad)" />
-              <rect
-                x="0"
-                y={depthToY(13.5)}
-                width="100"
-                height={depthToY(16.5) - depthToY(13.5)}
-                fill="rgba(255,42,54,0.20)"
-              />
-              <rect x="0" y={boundaryY} width="100" height={250 - boundaryY} fill="url(#ductileColGrad)" />
+            {/* Stratigraphic Bands */}
+            <rect x={PAD_L} y={PAD_T} width={PLOT_W} height={depthToY(3) - PAD_T} fill="url(#soilWideGrad)" />
+            <rect x={PAD_L} y={PAD_T} width={PLOT_W} height="2.5" fill="#2E7D32" />
+            <rect x={PAD_L} y={depthToY(3)} width={PLOT_W} height={boundaryY - depthToY(3)} fill="url(#graniteWideGrad)" />
+            <rect
+              x={PAD_L}
+              y={depthToY(13.5)}
+              width={PLOT_W}
+              height={depthToY(16.5) - depthToY(13.5)}
+              fill="rgba(255,42,54,0.18)"
+            />
+            <rect x={PAD_L} y={boundaryY} width={PLOT_W} height={PAD_T + PLOT_H - boundaryY} fill="url(#slabWideGrad)" />
 
+            {/* Subtle horizontal depth guide lines */}
+            {[0, 15, 35, 65].map((km) => (
               <line
-                x1="28"
-                y1="0"
-                x2="16"
-                y2={boundaryY}
-                stroke={isQuakeZone ? "#FF2A36" : "#00F0FF"}
-                strokeWidth={isQuakeZone ? "2.0" : "1.2"}
-                strokeDasharray="4 2"
+                key={km}
+                x1={PAD_L}
+                y1={depthToY(km)}
+                x2={PAD_L + PLOT_W}
+                y2={depthToY(km)}
+                stroke={km === 35 ? "rgba(0,240,255,0.45)" : "rgba(255,255,255,0.08)"}
+                strokeWidth={km === 35 ? "1.2" : "0.7"}
+                strokeDasharray={km === 35 ? "5 4" : "2 4"}
               />
-              <line
-                x1="0"
-                y1={boundaryY}
-                x2="100"
-                y2={boundaryY}
-                stroke="rgba(0,240,255,0.45)"
-                strokeWidth="1.0"
-                strokeDasharray="3 3"
-              />
-              <line
-                x1="0"
-                y1={depthToY(depth)}
-                x2="100"
-                y2={depthToY(depth)}
-                stroke="#ffffff"
-                strokeWidth="1.2"
-                strokeDasharray="3 2"
-                strokeOpacity="0.8"
-              />
+            ))}
 
-              {recentEvents.map((ev, idx) => {
-                const cx = distToX(ev.distKm);
-                const cy = depthToY(ev.depthKm);
-                const color = getDepthDotColor(ev.mag);
-                const r = Math.min(4.2, Math.max(2.0, 0.9 + ev.mag * 0.55));
-                return (
-                  <circle
-                    key={`${ev.timeUtc}-${idx}`}
-                    cx={cx}
-                    cy={cy}
-                    r={r}
-                    fill={color}
-                    fillOpacity={0.9}
-                    stroke="#000000"
-                    strokeWidth="0.6"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredEv(ev)}
-                    onMouseLeave={() => setHoveredEv(null)}
-                    onClick={() => setHoveredEv(ev)}
-                  />
-                );
-              })}
-            </svg>
+            {/* Distance vertical ticks */}
+            {[0, 50, 100, 150, 200, 250].map((dkm) => (
+              <line
+                key={dkm}
+                x1={distToX(dkm)}
+                y1={PAD_T}
+                x2={distToX(dkm)}
+                y2={PAD_T + PLOT_H}
+                stroke="rgba(255,255,255,0.05)"
+                strokeWidth="0.7"
+              />
+            ))}
 
-            <span className="absolute top-1 right-1.5 text-[8px] font-mono text-zinc-400">0 km</span>
-            <span className="absolute top-[22%] right-1.5 text-[8px] font-mono text-[#FF2A36] font-semibold">15 km</span>
-            <span
-              className="absolute left-1.5 right-1.5 -translate-y-full pb-0.5 text-[6.8px] leading-none font-mono text-[#00F0FF]/85 pointer-events-none truncate"
-              style={{ top: `${(boundaryY / 250) * 100}%` }}
+            {/* Primary Kopili Fault Plane Trace */}
+            <line
+              x1={distToX(22)}
+              y1={PAD_T}
+              x2={distToX(8)}
+              y2={PAD_T + PLOT_H}
+              stroke={isQuakeZone ? "#FF2A36" : "#00F0FF"}
+              strokeWidth={isQuakeZone ? "2.4" : "1.5"}
+              strokeDasharray="6 4"
+            />
+
+            {/* Boundary Label well clear of dots and edges */}
+            <text
+              x={PAD_L + PLOT_W - 8}
+              y={boundaryY - 7}
+              textAnchor="end"
+              fill="rgba(0,240,255,0.85)"
+              fontSize="9.5"
+              fontFamily="monospace"
+              letterSpacing="0.8"
             >
               SHALLOW CRUST · DEEP SLAB (35 km)
-            </span>
-            <span className="absolute bottom-1 right-1.5 text-[8px] font-mono text-zinc-400">65 km</span>
-            <span className="absolute bottom-1 left-1.5 text-[7.5px] font-mono text-zinc-500">0–250 km →</span>
-          </div>
+            </text>
 
-          <div className="col-span-7 space-y-4 font-mono">
-            {hoveredEv ? (
-              <div className="rounded-lg border border-white/10 bg-black/50 p-3 space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold" style={{ color: getDepthDotColor(hoveredEv.mag) }}>
-                    M{hoveredEv.mag.toFixed(1)} · {hoveredEv.source}
-                  </span>
-                  <span className="text-[10px] text-zinc-400">
-                    {hoveredEv.depthKm <= 35 ? "SHALLOW CRUST" : "DEEP SLAB"}
-                  </span>
-                </div>
-                <div className="font-sans text-xs text-white font-medium leading-snug">
-                  {hoveredEv.place}
-                </div>
-                <div className="text-[11px] text-zinc-400">
-                  {hoveredEv.depthKm.toFixed(1)} km deep · {hoveredEv.distKm.toFixed(0)} km from Kopili
-                </div>
-              </div>
-            ) : (
-              <div>
-                <div className="text-[10px] text-zinc-500 uppercase tracking-wider">ACTIVE ROCK LAYER</div>
-                <div className={`text-base font-semibold tracking-tight ${currentLayer.color}`}>
-                  {currentLayer.title}
-                </div>
-                <div className="text-xs text-zinc-400 font-sans mt-1.5 leading-relaxed">
-                  {currentLayer.desc}
-                </div>
-              </div>
-            )}
+            {/* Right Depth Axis Labels */}
+            <text x={PAD_L + PLOT_W + 7} y={depthToY(0) + 3} fill="#9CA3AF" fontSize="9.5" fontFamily="monospace">0 km</text>
+            <text x={PAD_L + PLOT_W + 7} y={depthToY(15) + 3} fill="#FF2A36" fontSize="9.5" fontFamily="monospace" fontWeight="bold">15 km</text>
+            <text x={PAD_L + PLOT_W + 7} y={depthToY(35) + 3} fill="#00F0FF" fontSize="9.5" fontFamily="monospace">35 km</text>
+            <text x={PAD_L + PLOT_W + 7} y={depthToY(65) + 3} fill="#9CA3AF" fontSize="9.5" fontFamily="monospace">65 km</text>
 
-            <div className="pt-3 border-t border-white/[0.08] grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-[10px] text-zinc-500 block">TEMPERATURE</span>
-                <span className="text-white font-semibold text-sm">~{tempC}°C</span>
+            {/* Distance Axis Labels */}
+            <text x={PAD_L} y={SVG_H - 7} fill="#71717A" fontSize="9.5" fontFamily="monospace">0 km · Kopili Core</text>
+            <text x={distToX(125)} y={SVG_H - 7} textAnchor="middle" fill="#52525B" fontSize="9.5" fontFamily="monospace">125 km</text>
+            <text x={PAD_L + PLOT_W} y={SVG_H - 7} textAnchor="end" fill="#71717A" fontSize="9.5" fontFamily="monospace">250 km</text>
+
+            {/* Interactive Depth Cursor */}
+            <line
+              x1={PAD_L}
+              y1={depthToY(depth)}
+              x2={PAD_L + PLOT_W}
+              y2={depthToY(depth)}
+              stroke="#FFFFFF"
+              strokeWidth="1.2"
+              strokeDasharray="4 3"
+              strokeOpacity="0.85"
+            />
+            <circle cx={PAD_L} cy={depthToY(depth)} r="3.5" fill="#FFFFFF" />
+
+            {/* Live 14-day tremor dots */}
+            {recentEvents.map((ev, idx) => {
+              const cx = distToX(ev.distKm);
+              const cy = depthToY(ev.depthKm);
+              const color = getDepthDotColor(ev.mag);
+              const r = Math.min(7, Math.max(3.5, 1.5 + ev.mag * 1.1));
+              return (
+                <circle
+                  key={`${ev.timeUtc}-${idx}`}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  fill={color}
+                  fillOpacity={0.92}
+                  stroke="#05080F"
+                  strokeWidth="1.4"
+                  className="cursor-pointer transition-opacity hover:opacity-100"
+                  onMouseEnter={() => setHoveredEv(ev)}
+                  onMouseLeave={() => setHoveredEv(null)}
+                  onClick={() => setHoveredEv(ev)}
+                />
+              );
+            })}
+          </svg>
+
+          {/* Hover Popover inside canvas top-right */}
+          {hoveredEv && (
+            <div className="pointer-events-none absolute top-2.5 right-14 max-w-[230px] rounded-lg border border-white/15 bg-black/90 px-3 py-2 backdrop-blur-md text-[11px] font-mono shadow-lg">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold" style={{ color: getDepthDotColor(hoveredEv.mag) }}>
+                  M{hoveredEv.mag.toFixed(1)} · {hoveredEv.source}
+                </span>
+                <span className="text-[9.5px] text-zinc-400">
+                  {hoveredEv.depthKm <= 35 ? "SHALLOW" : "DEEP"}
+                </span>
               </div>
-              <div>
-                <span className="text-[10px] text-zinc-500 block">PRESSURE</span>
-                <span className="text-white font-semibold text-sm">~{pressureMpa} MPa</span>
+              <div className="font-sans text-white text-xs truncate mt-0.5">{hoveredEv.place}</div>
+              <div className="text-zinc-400 text-[10px]">
+                {hoveredEv.depthKm.toFixed(1)} km deep · {hoveredEv.distKm.toFixed(0)} km away
               </div>
             </div>
-            <div className="text-[10px] text-zinc-500">
-              {recentEvents.length > 0
-                ? `${recentEvents.length} live 14d tremors plotted · hover dot for details`
-                : "No live tremors currently plotted in 0–65 km slice"}
+          )}
+        </div>
+
+        {/* Compact Horizontal Active Rock Layer Strip */}
+        <div className="grid grid-cols-12 gap-4 items-center rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3">
+          <div className="col-span-12 sm:col-span-7 min-w-0">
+            <div className="text-[9.5px] font-mono text-zinc-500 uppercase tracking-wider">
+              ACTIVE ROCK LAYER
+            </div>
+            <div className={`text-sm font-semibold tracking-tight ${currentLayer.color}`}>
+              {currentLayer.title}
+            </div>
+            <div className="text-[11px] text-zinc-400 leading-snug mt-0.5">
+              {currentLayer.desc}
+            </div>
+          </div>
+
+          <div className="col-span-12 sm:col-span-5 flex items-center sm:justify-end gap-5 font-mono">
+            <div>
+              <span className="text-[9.5px] text-zinc-500 block">TEMPERATURE</span>
+              <span className="text-white font-semibold text-sm">~{tempC}°C</span>
+            </div>
+            <div>
+              <span className="text-[9.5px] text-zinc-500 block">PRESSURE</span>
+              <span className="text-white font-semibold text-sm">~{pressureMpa} MPa</span>
             </div>
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-1">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-zinc-500">PROBE DEPTH SLIDER</span>
-            <span className="text-[#00F0FF] font-semibold">{depth.toFixed(1)} km</span>
+        {/* Bottom Probe Depth Slider + Presets */}
+        <div className="mt-auto pt-3 space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-zinc-500">
+                PROBE DEPTH SLIDER
+                {recentEvents.length > 0 && (
+                  <span className="text-zinc-600"> · {recentEvents.length} live 14d tremors</span>
+                )}
+              </span>
+              <span className="text-[#00F0FF] font-semibold">{depth.toFixed(1)} km</span>
+            </div>
+            <input
+              type="range"
+              min="0.5"
+              max="65.0"
+              step="0.5"
+              value={depth}
+              onChange={(e) => setDepth(parseFloat(e.target.value))}
+              className="w-full accent-[#00F0FF] cursor-pointer h-2 bg-zinc-800 rounded-lg appearance-none"
+            />
           </div>
-          <input
-            type="range"
-            min="0.5"
-            max="65.0"
-            step="0.5"
-            value={depth}
-            onChange={(e) => setDepth(parseFloat(e.target.value))}
-            className="w-full accent-[#00F0FF] cursor-pointer h-2 bg-zinc-800 rounded-lg appearance-none"
-          />
-        </div>
 
-        <div className="grid grid-cols-4 gap-1.5">
-          {[
-            { label: "Topsoil", val: 1.5 },
-            { label: "15 km Quake", val: 14.8 },
-            { label: "35 km Slab", val: 35.0 },
-            { label: "Deep 55 km", val: 55.0 },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => setDepth(item.val)}
-              className={`py-1.5 rounded-lg text-xs font-medium transition-colors border cursor-pointer ${
-                Math.abs(depth - item.val) < 1.2
-                  ? "bg-zinc-800 text-white border-white/20 font-semibold shadow-sm"
-                  : "bg-black/30 text-zinc-400 border-white/5 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              { label: "Topsoil", val: 1.5 },
+              { label: "15 km Quake", val: 14.8 },
+              { label: "35 km Slab", val: 35.0 },
+              { label: "Deep 55 km", val: 55.0 },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setDepth(item.val)}
+                className={`py-1.5 px-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors border cursor-pointer ${
+                  Math.abs(depth - item.val) < 1.2
+                    ? "bg-zinc-800 text-white border-white/20 font-semibold shadow-sm"
+                    : "bg-black/30 text-zinc-400 border-white/5 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       </CardContent>
     </Card>

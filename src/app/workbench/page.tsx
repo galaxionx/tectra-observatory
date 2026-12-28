@@ -4,10 +4,10 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import LandingNavbar from "@/components/landing/LandingNavbar";
 import Starfield from "@/components/workbench/Starfield";
-import MissionStatusBar from "@/components/workbench/MissionStatusBar";
-import ScenarioSelector, { PresetMode } from "@/components/workbench/ScenarioSelector";
+import MissionStatusBar, { type WorkbenchTab } from "@/components/workbench/MissionStatusBar";
+import type { PresetMode } from "@/components/workbench/ScenarioSelector";
 import RadarViewport from "@/components/workbench/RadarViewport";
-import PredictionDashboard from "@/components/workbench/PredictionDashboard";
+import PredictionDashboard, { MultiEngineAuditCard } from "@/components/workbench/PredictionDashboard";
 import PlateVelocityCard from "@/components/workbench/PlateVelocityCard";
 import ShortTermForecastCard from "@/components/workbench/ShortTermForecastCard";
 import RegionalSeismicityCard from "@/components/workbench/RegionalSeismicityCard";
@@ -47,6 +47,7 @@ function buildPlainExplanation(status: string): string {
 
 export default function WorkbenchPage() {
   const [preset, setPreset] = useState<PresetMode>("today");
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>("overview");
   const [simulatedSlip, setSimulatedSlip] = useState<number>(0);
   const [liveData, setLiveData] = useState<TelemetryPayload | null>(null);
   const [liveSeismicity, setLiveSeismicity] = useState<RegionalSeismicity | null>(null);
@@ -328,130 +329,148 @@ export default function WorkbenchPage() {
     };
   }, [preset, simulatedSlip, liveData, liveStressMod, liveUnifiedProb]);
 
+  const scenarioLabel =
+    preset === "historical_2021"
+      ? "SCENARIO REPLAY"
+      : preset === "simulate"
+      ? "SIMULATED STRESS"
+      : undefined;
+
+  const orbitalBadge =
+    metrics.sensorHealth?.nisarLive && metrics.sensorHealth?.sentinelLive
+      ? "V6 LIVE"
+      : "SGP4";
+
   return (
-    <div className="relative min-h-screen bg-[#030508] text-zinc-100 flex flex-col font-sans selection:bg-[#00F0FF]/20 selection:text-white pb-20">
+    <div className="relative min-h-screen bg-[#030508] text-zinc-100 flex flex-col font-sans selection:bg-[#00F0FF]/20 selection:text-white pb-16">
       <Starfield />
       <LandingNavbar />
 
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12 pt-28">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-8 pt-28">
         <MissionStatusBar
           statusText={metrics.statusText}
           statusColor={metrics.statusColor}
           riskPct={metrics.riskPct}
           ttfDays={metrics.ttfDays}
           confidence={metrics.confidence}
-        />
-
-        <ScenarioSelector
           preset={preset}
           onPresetChange={(p) => {
             setPreset(p);
-            if (p === "historical_2021") {
-              setSimulatedSlip(28.4);
-            } else {
-              setSimulatedSlip(0);
-            }
+            setSimulatedSlip(p === "historical_2021" ? 28.4 : 0);
           }}
           simulatedSlip={simulatedSlip}
           onSlipChange={setSimulatedSlip}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          events14d={activeSeismicity?.events14d ?? 0}
+          orbitalBadge={orbitalBadge}
         />
 
-        {/* BALANCED PRIMARY GRID: RADAR + CONTINENTAL DRIFT ON LEFT, DASHBOARD + TELEMETRY SYNC ON RIGHT */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column (col-span-7) */}
-          <div className="lg:col-span-7 space-y-6">
-            <RadarViewport
-              slipMm={metrics.slipMm}
-              isLiveBaseline={preset === "today"}
-              riskPct={metrics.riskPct}
-              recentEvents={activeSeismicity?.recentEvents ?? []}
-              showLiveEvents={preset === "today"}
-              realHeatmapSrc={
-                preset === "today"
-                  ? liveData?.mapAssets?.displacementHeatmap ??
-                    liveData?.heatmapUrl ??
-                    null
-                  : null
-              }
-            />
-            <PlateVelocityCard />
-          </div>
-
-          {/* Right Column (col-span-5) */}
-          <div className="lg:col-span-5 space-y-4">
-            <PredictionDashboard
-              riskPct={metrics.riskPct}
-              statusColor={metrics.statusColor}
-              explanation={metrics.explanation}
-              nisarStatus={metrics.nisarStatus}
-              sentinelStatus={metrics.sentinelStatus}
-              multiEngine={metrics.multiEngine}
-              sensorAttribution={metrics.sensorAttribution}
-              metrics={metrics.metricsPayload}
-              telemetryHistory={liveData?.telemetryHistory ?? []}
-            />
-
-            <TelemetrySyncCard
-              lastUpdated={liveData?.timestamp}
-              livePayload={liveData}
-              sensorHealth={metrics.sensorHealth}
-              cycleSeconds={235}
-            />
-
-            <Link
-              href="/"
-              className="py-2.5 px-4 rounded-lg border border-white/[0.08] bg-[#070B12]/90 hover:bg-zinc-900 text-center font-mono text-xs text-zinc-400 hover:text-white transition-colors block backdrop-blur-md"
-            >
-              ← Return to Mission Narrative
-            </Link>
-          </div>
-        </div>
-
-        {/* FULL-WIDTH SHORT-TERM ETAS-i v1.2 RADIAL DIAL FORECAST */}
-        <div className="mt-8 space-y-6">
-          <ShortTermForecastCard
-            oefForecast={activeOefForecast}
-            oefVerification={liveData?.oefVerification ?? null}
-            scenarioLabel={
-              preset === "historical_2021"
-                ? "SCENARIO REPLAY"
-                : preset === "simulate"
-                ? "SIMULATED STRESS"
-                : undefined
-            }
-          />
-
-          {/* FULL-WIDTH LIVE EARTHQUAKE MONITOR */}
-          <RegionalSeismicityCard
-            seismicity={activeSeismicity}
-            oefForecast={activeOefForecast}
-            isLoading={isLoadingSeismicity && !activeSeismicity}
-          />
-        </div>
-
-        {/* SECONDARY ROW: VERTICAL CRUSTAL SLICER & SATELLITE ORBITAL TRACKER */}
-        <div className="mt-8 pt-6 border-t border-white/[0.08] space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-mono text-zinc-500 uppercase tracking-wider">
-                DEEP LITHOSPHERE &amp; ORBITAL TELEMETRY
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === "overview" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-7">
+                <RadarViewport
+                  slipMm={metrics.slipMm}
+                  isLiveBaseline={preset === "today"}
+                  riskPct={metrics.riskPct}
+                  recentEvents={activeSeismicity?.recentEvents ?? []}
+                  showLiveEvents={preset === "today"}
+                  realHeatmapSrc={
+                    preset === "today"
+                      ? liveData?.mapAssets?.displacementHeatmap ??
+                        liveData?.heatmapUrl ??
+                        null
+                      : null
+                  }
+                />
               </div>
-              <h2 className="text-lg font-medium text-white tracking-tight">
-                Subsurface Rock Stratigraphy &amp; Satellite Orbits
-              </h2>
+
+              <div className="lg:col-span-5">
+                <PredictionDashboard
+                  riskPct={metrics.riskPct}
+                  statusColor={metrics.statusColor}
+                  explanation={metrics.explanation}
+                  metrics={metrics.metricsPayload}
+                  telemetryHistory={liveData?.telemetryHistory ?? []}
+                />
+              </div>
             </div>
-            <div className="text-[11px] font-mono text-zinc-500 hidden sm:block">
-              Interactive 20 km Depth &amp; Swath Diagnostics
+
+            <ShortTermForecastCard
+              oefForecast={activeOefForecast}
+              oefVerification={liveData?.oefVerification ?? null}
+              scenarioLabel={scenarioLabel}
+            />
+          </div>
+        )}
+
+        {/* TAB 2: SEISMICITY & DEPTH */}
+        {activeTab === "seismicity" && (
+          <div className="space-y-6">
+            <ShortTermForecastCard
+              oefForecast={activeOefForecast}
+              oefVerification={liveData?.oefVerification ?? null}
+              scenarioLabel={scenarioLabel}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-6">
+                <RegionalSeismicityCard
+                  seismicity={activeSeismicity}
+                  oefForecast={activeOefForecast}
+                  isLoading={isLoadingSeismicity && !activeSeismicity}
+                />
+              </div>
+
+              <div className="lg:col-span-6">
+                <CrustalDepthCard
+                  recentEvents={preset === "today" ? activeSeismicity?.recentEvents ?? [] : []}
+                />
+              </div>
             </div>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <CrustalDepthCard
-              recentEvents={preset === "today" ? activeSeismicity?.recentEvents ?? [] : []}
-            />
+        {/* TAB 3: ORBITAL & GEODESY */}
+        {activeTab === "orbital" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-7">
+                <PlateVelocityCard />
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col gap-5 h-full">
+                <MultiEngineAuditCard
+                  nisarStatus={metrics.nisarStatus}
+                  sentinelStatus={metrics.sentinelStatus}
+                  multiEngine={metrics.multiEngine}
+                  sensorAttribution={metrics.sensorAttribution}
+                />
+                <TelemetrySyncCard
+                  lastUpdated={liveData?.timestamp}
+                  livePayload={liveData}
+                  sensorHealth={metrics.sensorHealth}
+                  cycleSeconds={235}
+                />
+              </div>
+            </div>
+
             <SatellitePassCard />
           </div>
-        </div>
+        )}
+
+        {/* True Bottom Footer */}
+        <footer className="mt-10 pt-5 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-zinc-500">
+          <span>TECTRA Observatory · Kopili–Dauki–Shillong Plateau · Research Telemetry</span>
+          <Link
+            href="/"
+            className="py-2 px-4 rounded-lg border border-white/[0.08] bg-[#070B12]/90 hover:bg-zinc-900 text-zinc-400 hover:text-white transition-colors backdrop-blur-md"
+          >
+            ← Return to Mission Narrative
+          </Link>
+        </footer>
       </main>
     </div>
   );

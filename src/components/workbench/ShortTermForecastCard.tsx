@@ -16,6 +16,7 @@ const R = 46;
 const START_DEG = 150;
 const SWEEP_DEG = 240;
 const ARC_LEN = (2 * Math.PI * R * SWEEP_DEG) / 360;
+const BASELINE_M5_30D = 0.14; // 0.0046/d * 30 from ETAS-i v1.2
 
 function polar(deg: number, radius: number): { x: number; y: number } {
   const rad = (deg * Math.PI) / 180;
@@ -28,7 +29,6 @@ function polar(deg: number, radius: number): { x: number; y: number } {
 const START_PT = polar(START_DEG, R);
 const END_PT = polar(START_DEG + SWEEP_DEG, R);
 const ARC_PATH = `M ${START_PT.x.toFixed(2)} ${START_PT.y.toFixed(2)} A ${R} ${R} 0 1 1 ${END_PT.x.toFixed(2)} ${END_PT.y.toFixed(2)}`;
-
 const TICK_ANGLES = [START_DEG, START_DEG + SWEEP_DEG * 0.5, START_DEG + SWEEP_DEG];
 
 function getTierLabel(pct: number): string {
@@ -38,34 +38,54 @@ function getTierLabel(pct: number): string {
   return "Low";
 }
 
-function getDialColor(pct: number, isModerateQuake: boolean): string {
-  if (isModerateQuake) {
-    if (pct >= 65) return "#FF2A36";
-    if (pct >= 35) return "#F59E0B";
-    return "#00F0FF";
+function formatRatio(ratio: number): string {
+  if (!Number.isFinite(ratio) || ratio < 0) return "1.0× NORMAL";
+  if (ratio >= 10) return `${Math.round(ratio)}× NORMAL`;
+  return `${ratio.toFixed(1)}× NORMAL`;
+}
+
+function getRatioBadgeStyle(ratio: number): { color: string; borderColor: string; backgroundColor: string } {
+  if (ratio > 3.0) {
+    return {
+      color: "#FF2A36",
+      borderColor: "rgba(255,42,54,0.38)",
+      backgroundColor: "rgba(255,42,54,0.10)",
+    };
   }
-  return pct >= 50 ? "#F59E0B" : "#00F0FF";
+  if (ratio > 1.5) {
+    return {
+      color: "#F59E0B",
+      borderColor: "rgba(245,158,11,0.38)",
+      backgroundColor: "rgba(245,158,11,0.10)",
+    };
+  }
+  return {
+    color: "#00F0FF",
+    borderColor: "rgba(0,240,255,0.28)",
+    backgroundColor: "rgba(0,240,255,0.08)",
+  };
 }
 
 interface ArcDialProps {
   eyebrow: string;
   probPct: number;
+  ratio: number;
+  strokeColor: string;
   title: string;
   meaning: string;
   expectedLabel: string;
-  isModerateQuake?: boolean;
 }
 
 function ArcDial({
   eyebrow,
   probPct,
+  ratio,
+  strokeColor,
   title,
   meaning,
   expectedLabel,
-  isModerateQuake = false,
 }: ArcDialProps) {
   const clamped = Math.min(100, Math.max(0, Number.isFinite(probPct) ? probPct : 0));
-  const strokeColor = getDialColor(clamped, isModerateQuake);
   const dashOffset = ARC_LEN * (1 - clamped / 100);
   const tier = getTierLabel(clamped);
 
@@ -77,7 +97,6 @@ function ArcDial({
 
       <div className="relative w-[156px] h-[132px] flex items-center justify-center">
         <svg viewBox="0 0 140 120" className="w-full h-full" aria-hidden="true">
-          {/* Hairline outer ticks at 0%, 50%, 100% */}
           {TICK_ANGLES.map((deg) => {
             const inner = polar(deg, R + 6);
             const outer = polar(deg, R + 10);
@@ -95,7 +114,6 @@ function ArcDial({
             );
           })}
 
-          {/* Track arc */}
           <path
             d={ARC_PATH}
             fill="none"
@@ -104,7 +122,6 @@ function ArcDial({
             strokeLinecap="round"
           />
 
-          {/* Value arc */}
           <path
             d={ARC_PATH}
             fill="none"
@@ -130,10 +147,17 @@ function ArcDial({
         </div>
       </div>
 
-      <h3 className="text-sm font-medium text-white tracking-tight mt-1">
+      <span
+        className="px-2 py-0.5 rounded border font-mono text-[9.5px] font-semibold mb-2"
+        style={getRatioBadgeStyle(ratio)}
+      >
+        {formatRatio(ratio)}
+      </span>
+
+      <h3 className="text-sm font-medium text-white tracking-tight">
         {title}
       </h3>
-      <p className="text-[11px] text-zinc-400 font-light leading-snug mt-1 max-w-[210px]">
+      <p className="text-[11px] text-zinc-400 font-light leading-snug mt-1 max-w-[215px]">
         {meaning}
       </p>
       <div className="mt-2.5 px-2.5 py-1 rounded border border-white/[0.06] bg-black/40 text-[10px] font-mono text-zinc-300">
@@ -158,8 +182,20 @@ export default function ShortTermForecastCard({
   })();
 
   const m3_24 = oefForecast?.m3_24h ?? { probPct: 0, expectedCount: 0 };
-  const m3_7 = oefForecast?.m3_7d ?? { probPct: 0, expectedCount: 0 };
   const m4_7 = oefForecast?.m4_7d ?? { probPct: 0, expectedCount: 0 };
+  const m5_30 = oefForecast?.m5_30d ?? { probPct: 0, expectedCount: 0 };
+
+  const baseM3 = Math.max(oefForecast?.trailingM3PerDay || 0.71, 0.01);
+  const baseM4 = Math.max(oefForecast?.trailingM4PerWeek || 0.54, 0.01);
+  const baseM5 = BASELINE_M5_30D;
+
+  const rM3 = m3_24.expectedCount / baseM3;
+  const rM4 = m4_7.expectedCount / baseM4;
+  const rM5 = m5_30.expectedCount / baseM5;
+
+  const colorM3 = rM3 >= 1.8 ? "#F59E0B" : "#00F0FF";
+  const colorM4 = m4_7.probPct >= 65 ? "#FF2A36" : m4_7.probPct >= 35 ? "#F59E0B" : "#00F0FF";
+  const colorM5 = m5_30.probPct >= 55 ? "#FF2A36" : m5_30.probPct >= 25 ? "#F59E0B" : "#00F0FF";
 
   return (
     <Card className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/70 backdrop-blur-md text-zinc-100">
@@ -167,7 +203,7 @@ export default function ShortTermForecastCard({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-white/[0.08]">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-500 uppercase tracking-wider">
-              <span>SHORT-TERM SEISMIC OUTLOOK · {oefForecast?.modelVersion ?? "ETAS-i v1.2"}</span>
+              <span>ESCALATION FORECAST · {oefForecast?.modelVersion ?? "ETAS-i v1.2"}</span>
               {scenarioLabel && (
                 <span className="px-1.5 py-0.2 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] text-[9px] font-semibold">
                   {scenarioLabel}
@@ -175,10 +211,10 @@ export default function ShortTermForecastCard({
               )}
             </div>
             <h2 className="text-lg font-medium text-white tracking-tight">
-              Small &amp; Moderate Quake Forecast
+              Small, Moderate &amp; Strong Quake Outlook
             </h2>
             <p className="text-xs text-zinc-400 font-light">
-              Live likelihood of felt tremors within 250 km of the Kopili Fault, calculated from recent seismic clustering.
+              Live likelihood across magnitudes within 250 km of the Kopili Fault, compared directly to each horizon&apos;s normal background rate.
             </p>
           </div>
 
@@ -194,24 +230,29 @@ export default function ShortTermForecastCard({
           <ArcDial
             eyebrow="NEXT 24 HOURS · M3.0+"
             probPct={m3_24.probPct}
+            ratio={rM3}
+            strokeColor={colorM3}
             title="Small Tremor (M3.0+)"
             meaning="Light shaking, mostly noticed indoors"
             expectedLabel={`Expected: ~${m3_24.expectedCount.toFixed(1)} tremors · 24h`}
           />
           <ArcDial
-            eyebrow="NEXT 7 DAYS · M3.0+"
-            probPct={m3_7.probPct}
-            title="Weekly Small Tremors (M3.0+)"
-            meaning="Routine weekly background activity in Assam–Meghalaya"
-            expectedLabel={`Expected: ~${m3_7.expectedCount.toFixed(1)} tremors · 7d`}
-          />
-          <ArcDial
             eyebrow="NEXT 7 DAYS · M4.0+"
             probPct={m4_7.probPct}
+            ratio={rM4}
+            strokeColor={colorM4}
             title="Moderate Quake (M4.0+)"
             meaning="Clearly felt across Guwahati, Shillong & Kopili"
             expectedLabel={`Expected: ~${m4_7.expectedCount.toFixed(1)} quakes · 7d`}
-            isModerateQuake
+          />
+          <ArcDial
+            eyebrow="NEXT 30 DAYS · M5.0+"
+            probPct={m5_30.probPct}
+            ratio={rM5}
+            strokeColor={colorM5}
+            title="Strong Regional Quake (M5.0+)"
+            meaning="Strong shaking across Assam–Meghalaya"
+            expectedLabel={`Expected: ~${m5_30.expectedCount.toFixed(2)} quakes · 30d`}
           />
         </div>
       </CardContent>

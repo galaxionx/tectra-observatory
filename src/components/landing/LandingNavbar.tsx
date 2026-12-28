@@ -22,6 +22,12 @@ export default function LandingNavbar() {
 
   return (
     <>
+      {isWorkbench && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 h-28 bg-gradient-to-b from-[#030508] via-[#030508]/95 to-transparent pointer-events-none z-30"
+        />
+      )}
       <header className="fixed top-4 left-0 right-0 z-50 px-4 sm:px-8 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between h-14">
           

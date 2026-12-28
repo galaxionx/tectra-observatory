@@ -245,8 +245,8 @@ export default function RadarViewport({
   }, [isDragging, handleMouse, stopDrag, handleTouch]);
 
   return (
-    <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md">
-      <CardContent className="p-5">
+    <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md h-full flex flex-col">
+      <CardContent className="p-5 flex flex-col flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08] mb-4 text-xs">
           <div className="flex items-center gap-2 text-zinc-300">
             <span className="font-mono text-[11px] text-zinc-500">TARGET REGION ·</span>

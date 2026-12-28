@@ -104,8 +104,8 @@ export default function PlateVelocityCard() {
   }, [totalSpeed]);
 
   return (
-    <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md flex flex-col justify-between">
-      <CardContent className="p-6 space-y-5">
+    <Card className="relative overflow-hidden border border-white/10 bg-zinc-950/70 backdrop-blur-md h-full flex flex-col justify-between">
+      <CardContent className="p-6 space-y-5 flex-1 flex flex-col justify-between">
         {/* Header Strip */}
         <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
           <div className="space-y-0.5">
