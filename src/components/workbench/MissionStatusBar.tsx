@@ -74,7 +74,7 @@ export default function MissionStatusBar({
                 Expected Calm Period
               </div>
               <div className="text-2xl font-bold font-mono text-white">
-                ~{ttfDays} <span className="text-xs font-normal text-zinc-400">days</span>
+                ~{Number(ttfDays).toFixed(1)} <span className="text-xs font-normal text-zinc-400">days</span>
               </div>
             </div>
 

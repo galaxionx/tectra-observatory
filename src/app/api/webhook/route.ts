@@ -332,16 +332,24 @@ function mergeFreshSeismicity(
 
   const stressMod = pulse.stressModifierPct;
   const unifiedProb = clampProbability(telemetry.orbitalProbability + stressMod);
+  const unifiedStatus = deriveHazardStatus(unifiedProb);
+
+  const updatedMultiEngine = telemetry.multiEngine.map((entry, idx) =>
+    idx === 0 && entry.engine.toLowerCase().includes("consensus")
+      ? { ...entry, probability: unifiedProb, status: unifiedStatus }
+      : entry
+  );
 
   return {
     ...telemetry,
     macroProbability: unifiedProb,
-    status: deriveHazardStatus(unifiedProb),
+    status: unifiedStatus,
     metrics: {
       ...telemetry.metrics,
       seismicStressModifierPct: stressMod,
     },
     regionalSeismicity: pulse,
+    multiEngine: updatedMultiEngine,
   };
 }
 

@@ -269,7 +269,7 @@ export default function WorkbenchPage() {
       <Starfield />
       <LandingNavbar />
 
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12 pt-28">
         <MissionStatusBar
           statusText={metrics.statusText}
           statusColor={metrics.statusColor}
