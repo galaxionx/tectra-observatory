@@ -51,8 +51,9 @@ export default function MobileCoverflowCarousel({
   useIsoLayoutEffect(() => {
     const computeSize = () => {
       const vw = window.innerWidth;
-      const wScale = Math.min(Math.max(vw / 400, 0.9), 1.075);
-      const next = Math.round(240 * wScale);
+      const vh = window.innerHeight;
+      const fitScale = Math.min(Math.max(Math.min(vw / 412, vh / 924) * 1.03, 0.72), 1.075);
+      const next = Math.round(240 * fitScale);
       widthRef.current = next;
       setCardSize(next);
     };

@@ -15,24 +15,21 @@ interface ViewportPose {
   scale: number;
 }
 
-// Exact approved M2.4/M2.5 coordinates scaled purely by screen width (wScale = vw / 400)
+// Exact 412x924 uniform proportional lock (at 412x924: fitScale = 1.0300, 0px change)
 function getChapterPoses(vw: number, vh: number): ViewportPose[] {
-  const wScale = Math.min(Math.max(vw / 400, 0.9), 1.075);
-  // Single short-viewport guardrail ONLY when vh < 720 (e.g., Chrome address bar open)
-  const topNudge = vh < 720 ? Math.min(4, (720 - vh) * 0.04) : 0;
-  const nudge = (pct: number) => Math.min(78, pct + topNudge);
+  const fitScale = Math.min(Math.max(Math.min(vw / 412, vh / 924) * 1.03, 0.68), 1.075);
 
   return [
     // 0: Opening Hero — bold centered full Earth matching approved M2.4/M2.5 screen
-    { leftPct: 50, topPct: nudge(68), scale: 0.86 * wScale },
+    { leftPct: 50, topPct: 68, scale: 0.86 * fitScale },
     // 1: Canopy — full-width horizon right beneath Optical | NISAR pill
-    { leftPct: 50, topPct: nudge(74), scale: 1.24 * wScale },
+    { leftPct: 50, topPct: 74, scale: 1.24 * fitScale },
     // 2: InSAR — huge close-up with big rainbow ripples beneath 1/2/3 pill
-    { leftPct: 64, topPct: nudge(70), scale: 1.18 * wScale },
+    { leftPct: 64, topPct: 70, scale: 1.18 * fitScale },
     // 3: Dual AI & GNSS — dramatic right-offset arc with Kopili ring below CTA
-    { leftPct: 68, topPct: nudge(74), scale: 1.12 * wScale },
+    { leftPct: 68, topPct: 74, scale: 1.12 * fitScale },
     // 4: Exit — drifts down & fades out cleanly behind Chapter 5 pillars
-    { leftPct: 68, topPct: 96, scale: 1.0 * wScale },
+    { leftPct: 68, topPct: 96, scale: 1.0 * fitScale },
   ];
 }
 
@@ -107,6 +104,7 @@ export default function MobileHomeView() {
   const [canopyMode, setCanopyMode] = useState<"optical" | "radar">("optical");
   const [insarStage, setInsarStage] = useState<InSARStage>("interferogram");
 
+  const stageRef = useRef<HTMLDivElement>(null);
   const globeWrapRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const globeChaptersRef = useRef<HTMLDivElement>(null);
@@ -122,15 +120,14 @@ export default function MobileHomeView() {
   const chapterRef = useRef<GlobeChapter>(0);
 
   const measureViewport = useCallback((force = false) => {
-    const rawW = window.innerWidth;
-    const rawH = window.innerHeight;
+    const rawW = stageRef.current?.clientWidth || window.innerWidth;
+    const rawH = stageRef.current?.clientHeight || window.innerHeight;
     const prev = sizeRef.current;
 
-    // Only update height on real width changes or large jumps to avoid Chrome URL-bar jitter
     if (
       force ||
-      Math.abs(rawW - prev.vw) > 2 ||
-      Math.abs(rawH - prev.vh) > 120
+      Math.abs(rawW - prev.vw) > 1 ||
+      Math.abs(rawH - prev.vh) > 1
     ) {
       sizeRef.current = { vw: Math.max(320, rawW), vh: Math.max(560, rawH) };
     }
@@ -189,7 +186,7 @@ export default function MobileHomeView() {
 
     if (globeWrapRef.current) {
       globeWrapRef.current.style.left = `${pose.leftPct.toFixed(2)}%`;
-      globeWrapRef.current.style.top = `${pose.topPct.toFixed(2)}svh`;
+      globeWrapRef.current.style.top = `${pose.topPct.toFixed(2)}%`;
       globeWrapRef.current.style.transform = `translate3d(-50%, -50%, 0) scale(${pose.scale.toFixed(4)})`;
       globeWrapRef.current.style.opacity = opacity.toFixed(3);
       globeWrapRef.current.style.visibility = opacity <= 0.02 ? "hidden" : "visible";
@@ -250,7 +247,10 @@ export default function MobileHomeView() {
       </div>
 
       {/* Fixed Full-Bleed Viewport-Normalized Background Stage */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+      <div
+        ref={stageRef}
+        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+      >
         <Starfield />
 
         <div
@@ -258,7 +258,7 @@ export default function MobileHomeView() {
           className="absolute will-change-transform"
           style={{
             left: "50%",
-            top: "68svh",
+            top: "68%",
             transform: "translate3d(-50%, -50%, 0) scale(0.86)",
             opacity: 1,
           }}

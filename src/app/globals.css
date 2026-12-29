@@ -8,7 +8,7 @@
 
   @media (max-width: 1023px) {
     html {
-      font-size: clamp(14.4px, 4vw, 17.2px);
+      font-size: clamp(12px, min(4vw, 1.78355dvh), 17.2px);
     }
   }
 
