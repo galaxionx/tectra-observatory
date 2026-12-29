@@ -126,9 +126,14 @@ export default function WorkbenchPage() {
         m4_7d: { probPct: 88.0, expectedCount: 2.3 },
         m5_30d: { probPct: 48.2, expectedCount: 0.66 },
         bPositive: 0.53,
+        bPlusN50: 0.53,
+        deltaBPlusN: -0.49,
         dcfsTotalKpa: 0.3,
         dcfsShallowKpa: 0.29,
         nLoadingEvents: 1,
+        peakDcfsKpa: 1.42,
+        peakDcfsNode: "Sonitpur",
+        peakDcfsFault: "Kopili",
         shallowCount14d: 34,
         deepCount14d: 16,
         trailingM3PerDay: 0.68,
@@ -144,9 +149,14 @@ export default function WorkbenchPage() {
       m4_7d: { probPct: Math.min(99.9, Number((32.0 * factor).toFixed(1))), expectedCount: Number((0.39 * factor).toFixed(2)) },
       m5_30d: { probPct: Math.min(99.9, Number((16.0 * factor).toFixed(1))), expectedCount: Number((0.18 * factor).toFixed(2)) },
       bPositive: 0.94,
+      bPlusN50: 0.94,
+      deltaBPlusN: -0.18,
       dcfsTotalKpa: Number((simulatedSlip * 0.04).toFixed(2)),
       dcfsShallowKpa: Number((simulatedSlip * 0.04).toFixed(2)),
       nLoadingEvents: simulatedSlip > 5 ? 1 : 0,
+      peakDcfsKpa: Number((simulatedSlip * 0.08).toFixed(2)),
+      peakDcfsNode: "Kopili Core",
+      peakDcfsFault: "Kopili",
       shallowCount14d: Math.round(12 + simulatedSlip * 0.4),
       deepCount14d: 6,
       trailingM3PerDay: 0.71,
@@ -377,6 +387,9 @@ export default function WorkbenchPage() {
                   riskPct={metrics.riskPct}
                   recentEvents={activeSeismicity?.recentEvents ?? []}
                   showLiveEvents={preset === "today"}
+                  spatialHotspots={
+                    preset === "today" ? activeOefForecast?.spatialHotspots : undefined
+                  }
                   realHeatmapSrc={
                     preset === "today"
                       ? liveData?.mapAssets?.displacementHeatmap ??

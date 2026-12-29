@@ -72,14 +72,71 @@ export default function RegionalSeismicityCard({
   const extraCount = Math.max(0, events14d - visibleSix.length);
   const activeOef = oefForecast ?? seismicity?.oefForecast ?? null;
 
-  const cleanDcfs =
-    activeOef && Math.abs(activeOef.dcfsTotalKpa) >= 0.005
-      ? activeOef.dcfsTotalKpa
-      : 0;
+  const bPlusDisplay =
+    activeOef?.bPlusN50 !== undefined && activeOef?.bPlusN50 !== null
+      ? activeOef.bPlusN50
+      : activeOef?.bPositive !== undefined && activeOef?.bPositive !== null
+      ? activeOef.bPositive
+      : null;
+
+  const deltaBVal =
+    activeOef?.deltaBPlusN !== undefined && activeOef?.deltaBPlusN !== null
+      ? Math.abs(activeOef.deltaBPlusN) < 0.005
+        ? 0
+        : activeOef.deltaBPlusN
+      : null;
+
+  const faultStressState = (() => {
+    if (bPlusDisplay === null) {
+      return { label: "Calibrating", colorClass: "text-zinc-300" };
+    }
+    if (bPlusDisplay < 0.85) {
+      return { label: "High", colorClass: "text-[#FF2A36]" };
+    }
+    if (bPlusDisplay < 1.0) {
+      return { label: "Elevated", colorClass: "text-[#F59E0B]" };
+    }
+    if (bPlusDisplay <= 1.25) {
+      return { label: "Normal", colorClass: "text-white" };
+    }
+    return { label: "Relaxed", colorClass: "text-[#00F0FF]" };
+  })();
+
+  const faultStressTrend =
+    bPlusDisplay === null
+      ? "Awaiting 50 quakes"
+      : deltaBVal !== null && deltaBVal < -0.1
+      ? "Rising · 50 quakes"
+      : deltaBVal !== null && deltaBVal > 0.1
+      ? "Easing · 50 quakes"
+      : "Steady · 50 quakes";
+
+  const faultStressTitle =
+    bPlusDisplay !== null
+      ? `Crustal stress index (van der Elst b+ = ${bPlusDisplay.toFixed(2)}, change ${
+          deltaBVal !== null
+            ? `${deltaBVal > 0 ? "+" : ""}${deltaBVal.toFixed(2)}`
+            : "n/a"
+        } over last 50 regional tremors). Lower b+ (< 0.90) means higher fault stress.`
+      : "Crustal stress index (van der Elst b+) calibrates automatically once 12+ positive-difference tremor pairs are logged.";
+
+  const peakRaw = activeOef?.peakDcfsKpa ?? activeOef?.dcfsTotalKpa ?? 0;
+  const cleanDcfs = Math.abs(peakRaw) >= 0.05 ? peakRaw : 0;
+  const dcfsTier =
+    cleanDcfs >= 25
+      ? { label: "High", colorClass: "text-[#FF2A36]" }
+      : cleanDcfs >= 5
+      ? { label: "Moderate", colorClass: "text-[#F59E0B]" }
+      : cleanDcfs >= 0.05
+      ? { label: "Low", colorClass: "text-[#00F0FF]" }
+      : { label: "Calm", colorClass: "text-white" };
   const dcfsText =
     cleanDcfs === 0
-      ? "0.00 kPa"
-      : `${cleanDcfs > 0 ? "+" : ""}${cleanDcfs.toFixed(2)} kPa`;
+      ? "Calm · 0.0 kPa"
+      : `${dcfsTier.label} · ${cleanDcfs > 0 ? "+" : ""}${cleanDcfs.toFixed(1)} kPa`;
+  const peakNodeShort = activeOef?.peakDcfsNode ?? "Kopili Core";
+  const peakFaultName = activeOef?.peakDcfsFault ?? "Kopili";
+  const peakFaultTitle = `Peak Coulomb stress shift (ΔCFS) on ${peakNodeShort} (${peakFaultName} fault) from recent M3.5+ quakes across 12 regional fault nodes.`;
 
   return (
     <Card className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/70 backdrop-blur-md text-zinc-100 h-full flex flex-col">
@@ -108,7 +165,7 @@ export default function RegionalSeismicityCard({
         {/* Compact 4-Column Telemetry Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 font-mono">
           <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5">
-            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">LAST 48H</div>
+            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">LAST 48 HOURS</div>
             <div className="text-sm font-semibold text-white whitespace-nowrap mt-0.5">
               {isLoading && !seismicity ? "—" : `${events48h} tremors`}
             </div>
@@ -122,25 +179,29 @@ export default function RegionalSeismicityCard({
           </div>
 
           <div
-            className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5"
-            title="van der Elst (2021) b+ requires at least 10 consecutive positive-difference tremor pairs within 14 days."
+            className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 min-w-0"
+            title={faultStressTitle}
           >
-            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">b+ (14D)</div>
-            <div className="text-sm font-semibold text-white whitespace-nowrap mt-0.5">
-              {activeOef?.bPositive !== null && activeOef?.bPositive !== undefined
-                ? activeOef.bPositive.toFixed(2)
-                : "—"}
+            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">FAULT STRESS</div>
+            <div className={`text-sm font-semibold whitespace-nowrap mt-0.5 ${faultStressState.colorClass}`}>
+              {faultStressState.label}
+            </div>
+            <div className="text-[11px] font-mono text-zinc-400 truncate">
+              {faultStressTrend}
             </div>
           </div>
 
-          <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5">
-            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">ΔCFS · SH/DP</div>
-            <div className="text-sm font-semibold text-white whitespace-nowrap mt-0.5">
+          <div
+            className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 min-w-0"
+            title={peakFaultTitle}
+          >
+            <div className="text-[9.5px] text-zinc-500 whitespace-nowrap">FAULT PRESSURE</div>
+            <div className={`text-sm font-semibold whitespace-nowrap mt-0.5 ${activeOef ? dcfsTier.colorClass : "text-white"}`}>
               {activeOef ? dcfsText : "—"}
             </div>
             {activeOef && (
-              <div className="text-[9.5px] text-zinc-400 whitespace-nowrap">
-                {activeOef.shallowCount14d} sh · {activeOef.deepCount14d} dp
+              <div className="text-[11px] font-mono text-zinc-400 truncate" title={peakFaultTitle}>
+                {peakNodeShort} · {activeOef.shallowCount14d} shallow, {activeOef.deepCount14d} deep
               </div>
             )}
           </div>

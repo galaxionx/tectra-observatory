@@ -36,6 +36,13 @@ export interface OefHorizonForecast {
   expectedCount: number;
 }
 
+export interface OefSpatialHotspot {
+  lat: number;
+  lon: number;
+  rate7d: number;
+  relativeGain: number;
+}
+
 export interface OefForecast {
   modelVersion: string;
   m3_24h: OefHorizonForecast;
@@ -43,13 +50,21 @@ export interface OefForecast {
   m4_7d: OefHorizonForecast;
   m5_30d: OefHorizonForecast;
   bPositive: number | null;
+  bPlusN50?: number | null;
+  bPlusSe?: number | null;
+  deltaBPlusN?: number | null;
+  bPlusSpanDays?: number | null;
   dcfsTotalKpa: number;
   dcfsShallowKpa: number;
   nLoadingEvents: number;
+  peakDcfsKpa?: number;
+  peakDcfsNode?: string;
+  peakDcfsFault?: string;
   shallowCount14d: number;
   deepCount14d: number;
   trailingM3PerDay: number;
   trailingM4PerWeek: number;
+  spatialHotspots?: OefSpatialHotspot[];
   updatedAtUtc: string;
 }
 

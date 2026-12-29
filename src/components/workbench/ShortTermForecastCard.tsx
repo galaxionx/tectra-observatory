@@ -190,13 +190,23 @@ export default function ShortTermForecastCard({
   scenarioLabel,
 }: ShortTermForecastCardProps) {
   const badgeText = (() => {
-    if (!oefVerification) return "AUTO-SCORING LEDGER · 0/3 WINDOWS";
+    if (!oefVerification) return "ACCURACY CHECK · 0/3 WEEKS";
     if (oefVerification.bss24h !== null) {
       const sign = oefVerification.bss24h >= 0 ? "+" : "";
-      return `VERIFIED BSS ${sign}${oefVerification.bss24h.toFixed(2)}`;
+      return `VERIFIED ACCURACY · ${sign}${oefVerification.bss24h.toFixed(2)}`;
     }
-    return `AUTO-SCORING LEDGER · ${oefVerification.scored24hCount}/3 WINDOWS`;
+    const weeks = oefVerification.scored7dCount ?? 0;
+    return `ACCURACY CHECK · ${weeks}/3 WEEKS`;
   })();
+
+  const badgeTitle =
+    oefVerification && oefVerification.bss24h !== null
+      ? `Brier Skill Score (24h): ${oefVerification.bss24h >= 0 ? "+" : ""}${oefVerification.bss24h.toFixed(3)} · Scored windows: ${oefVerification.scored24hCount} (24h) / ${oefVerification.scored7dCount} (7d)${
+          oefVerification.bss7d !== null
+            ? ` · 7d BSS: ${oefVerification.bss7d >= 0 ? "+" : ""}${oefVerification.bss7d.toFixed(3)}`
+            : ""
+        }`
+      : "TECTRA automatically grades its own 7-day forecasts against real earthquakes (Brier Skill Score) once 3 weekly windows finish.";
 
   const m3_24 = oefForecast?.m3_24h ?? { probPct: 0, expectedCount: 0 };
   const m3_7 = oefForecast?.m3_7d ?? { probPct: 0, expectedCount: 0 };
@@ -222,9 +232,12 @@ export default function ShortTermForecastCard({
     <Card className="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/70 backdrop-blur-md text-zinc-100">
       <CardContent className="p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-white/[0.08]">
-          <div className="space-y-1">
+          <div
+            className="space-y-1"
+            title="Powered by anisotropic ETAS-i v1.2 with 135 active fault segments"
+          >
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-500 uppercase tracking-wider">
-              <span>ESCALATION FORECAST · {oefForecast?.modelVersion ?? "ETAS-i v1.2"}</span>
+              <span>LIVE TREMOR OUTLOOK · UPDATED EVERY 15 MIN</span>
               {scenarioLabel && (
                 <span className="px-1.5 py-0.2 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] text-[9px] font-semibold">
                   {scenarioLabel}
@@ -240,7 +253,7 @@ export default function ShortTermForecastCard({
           </div>
 
           <span
-            title="Prospective forecasts are recorded every 6 hours and automatically verified against observed 24h and 7d seismicity."
+            title={badgeTitle}
             className="px-2.5 py-1 rounded border border-white/10 bg-black/40 text-[10px] font-mono text-zinc-300 whitespace-nowrap self-start shrink-0"
           >
             {badgeText}

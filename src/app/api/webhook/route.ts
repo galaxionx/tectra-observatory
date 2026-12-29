@@ -103,6 +103,36 @@ function normalizeOefForecast(raw: unknown): OefForecast | undefined {
   const m5_30d = normH(raw.m5_30d);
   if (!m3_24h || !m3_7d || !m4_7d || !m5_30d) return undefined;
   const bPosRaw = raw.bPositive === null ? null : toFiniteNumber(raw.bPositive);
+  const bN50Raw = raw.bPlusN50 === null ? null : toFiniteNumber(raw.bPlusN50);
+  const bSeRaw = raw.bPlusSe === null ? null : toFiniteNumber(raw.bPlusSe);
+  const deltaBRaw = raw.deltaBPlusN === null ? null : toFiniteNumber(raw.deltaBPlusN);
+  const spanRaw = raw.bPlusSpanDays === null ? null : toFiniteNumber(raw.bPlusSpanDays);
+  const peakDcfsKpa = toFiniteNumber(raw.peakDcfsKpa);
+  const peakDcfsNode = toStringOrNull(raw.peakDcfsNode);
+  const peakDcfsFault = toStringOrNull(raw.peakDcfsFault);
+
+  const spatialHotspots = Array.isArray(raw.spatialHotspots)
+    ? raw.spatialHotspots
+        .map((cell) => {
+          if (!isRecord(cell)) return null;
+          const lat = toFiniteNumber(cell.lat);
+          const lon = toFiniteNumber(cell.lon);
+          const rate7d = toFiniteNumber(cell.rate7d);
+          const relativeGain = toFiniteNumber(cell.relativeGain);
+          if (
+            lat === undefined ||
+            lon === undefined ||
+            rate7d === undefined ||
+            relativeGain === undefined
+          ) {
+            return null;
+          }
+          return { lat, lon, rate7d, relativeGain };
+        })
+        .filter((c): c is NonNullable<typeof c> => c !== null)
+        .slice(0, 28)
+    : undefined;
+
   return {
     modelVersion: toStringOrNull(raw.modelVersion) ?? "ETAS-i v1.2",
     m3_24h,
@@ -110,13 +140,21 @@ function normalizeOefForecast(raw: unknown): OefForecast | undefined {
     m4_7d,
     m5_30d,
     bPositive: bPosRaw === undefined ? null : bPosRaw,
+    ...(bN50Raw !== undefined ? { bPlusN50: bN50Raw } : {}),
+    ...(bSeRaw !== undefined ? { bPlusSe: bSeRaw } : {}),
+    ...(deltaBRaw !== undefined ? { deltaBPlusN: deltaBRaw } : {}),
+    ...(spanRaw !== undefined ? { bPlusSpanDays: spanRaw } : {}),
     dcfsTotalKpa: toFiniteNumber(raw.dcfsTotalKpa) ?? 0,
     dcfsShallowKpa: toFiniteNumber(raw.dcfsShallowKpa) ?? 0,
     nLoadingEvents: toFiniteNumber(raw.nLoadingEvents) ?? 0,
+    ...(peakDcfsKpa !== undefined ? { peakDcfsKpa } : {}),
+    ...(peakDcfsNode ? { peakDcfsNode } : {}),
+    ...(peakDcfsFault ? { peakDcfsFault } : {}),
     shallowCount14d: toFiniteNumber(raw.shallowCount14d) ?? 0,
     deepCount14d: toFiniteNumber(raw.deepCount14d) ?? 0,
     trailingM3PerDay: toFiniteNumber(raw.trailingM3PerDay) ?? 0,
     trailingM4PerWeek: toFiniteNumber(raw.trailingM4PerWeek) ?? 0,
+    ...(spatialHotspots && spatialHotspots.length > 0 ? { spatialHotspots } : {}),
     updatedAtUtc: toStringOrNull(raw.updatedAtUtc) ?? new Date().toISOString(),
   };
 }

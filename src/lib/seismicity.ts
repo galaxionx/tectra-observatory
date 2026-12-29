@@ -4,6 +4,11 @@ import type { RegionalSeismicity, SeismicEvent } from "@/lib/telemetry-types";
 
 const TRAILING_365_KEY = "tectra:oef:trailing365";
 const TRAILING_365_TTL_SEC = 24 * 3600;
+const CATALOG_60D_KEY = "tectra:oef:catalog60d";
+const CATALOG_60D_MAX_EVENTS = 400;
+const CATALOG_60D_WINDOW_DAYS = 65;
+const CATALOG_SEED_KEY = "tectra:oef:catalog60d:seeded";
+const CATALOG_SEED_TTL_SEC = 12 * 3600;
 const FALLBACK_TRAILING_365: Trailing365Counts = {
   m3Count365d: 260,
   m4Count365d: 28,
@@ -14,6 +19,7 @@ interface InternalSeismicEvent extends SeismicEvent {
   lat: number;
   lon: number;
   timeMs: number;
+  magType?: string | null;
 }
 
 const USER_AGENT =
@@ -262,6 +268,8 @@ async function fetchNcsIndia(
 interface GeoJsonFeature {
   properties?: {
     mag?: number | null;
+    magType?: string | null;
+    magtype?: string | null;
     time?: number | string | null;
     place?: string | null;
     flynn_region?: string | null;
@@ -337,6 +345,7 @@ async function fetchEmsc(
 
     events.push({
       mag: Number(mag.toFixed(1)),
+      magType: asString(props.magtype ?? props.magType) || null,
       depthKm: Number(depthKm.toFixed(1)),
       distKm: Number(distKm.toFixed(1)),
       place,
@@ -412,6 +421,7 @@ async function fetchUsgs(
 
     events.push({
       mag: Number(mag.toFixed(1)),
+      magType: asString(props.magType ?? props.magtype) || null,
       depthKm: Number(depthKm.toFixed(1)),
       distKm: Number(distKm.toFixed(1)),
       place,
@@ -438,7 +448,7 @@ function deduplicateEvents(
   const kept: InternalSeismicEvent[] = [];
   for (const ev of ordered) {
     const isDuplicate = kept.some((k) => {
-      if (Math.abs(ev.timeMs - k.timeMs) > 120_000) return false;
+      if (Math.abs(ev.timeMs - k.timeMs) > 60_000) return false;
       return haversineKm(ev.lat, ev.lon, k.lat, k.lon) <= 35;
     });
     if (!isDuplicate) {
@@ -447,6 +457,185 @@ function deduplicateEvents(
   }
 
   return kept.sort((a, b) => b.timeMs - a.timeMs);
+}
+
+interface CompactCatalogEntry {
+  m: number;
+  mt?: string;
+  la: number;
+  lo: number;
+  d: number;
+  t: number;
+  s: string;
+}
+
+async function fetchCatalog60dBackfill(
+  centerLat: number,
+  centerLon: number,
+  radiusKm: number,
+  nowMs: number
+): Promise<InternalSeismicEvent[]> {
+  const startIso = new Date(nowMs - 60 * 86_400_000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+
+  const usgsParams = new URLSearchParams({
+    format: "geojson",
+    latitude: String(centerLat),
+    longitude: String(centerLon),
+    maxradiuskm: String(radiusKm),
+    minmagnitude: "2.0",
+    starttime: startIso,
+    limit: "500",
+  });
+  const emscParams = new URLSearchParams({
+    format: "json",
+    lat: String(centerLat),
+    lon: String(centerLon),
+    maxradius: "2.25",
+    minmag: "2.0",
+    start: startIso,
+    limit: "500",
+  });
+
+  const [uRes, eRes] = await Promise.allSettled([
+    fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?${usgsParams.toString()}`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store",
+    }).then(async (r) => (r.ok ? ((await r.json()) as GeoJsonResponse) : { features: [] })),
+    fetch(`https://www.seismicportal.eu/fdsnws/event/1/query?${emscParams.toString()}`, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store",
+    }).then(async (r) =>
+      r.status === 204 ? { features: [] } : r.ok ? ((await r.json()) as GeoJsonResponse) : { features: [] }
+    ),
+  ]);
+
+  const seeded: InternalSeismicEvent[] = [];
+  const pushGeo = (res: PromiseSettledResult<GeoJsonResponse>, source: string) => {
+    if (res.status !== "fulfilled" || !Array.isArray(res.value.features)) return;
+    for (const f of res.value.features) {
+      const coords = f.geometry?.coordinates;
+      const props = f.properties;
+      if (!coords || coords.length < 2 || !props) continue;
+      const lon = asNumber(coords[0]);
+      const lat = asNumber(coords[1]);
+      const mag = asNumber(props.mag);
+      const timeVal = props.time;
+      const timeMs =
+        typeof timeVal === "number" ? timeVal : typeof timeVal === "string" ? Date.parse(timeVal) : NaN;
+      if (lat === null || lon === null || mag === null || !Number.isFinite(timeMs)) continue;
+      const distKm = haversineKm(centerLat, centerLon, lat, lon);
+      if (distKm > radiusKm) continue;
+      seeded.push({
+        mag: Number(mag.toFixed(1)),
+        magType: asString(props.magType ?? props.magtype) || null,
+        depthKm: Number(Math.max(0, Math.abs(asNumber(coords[2]) ?? 15)).toFixed(1)),
+        distKm: Number(distKm.toFixed(1)),
+        place: "",
+        source,
+        timeUtc: new Date(timeMs).toISOString(),
+        lat,
+        lon,
+        timeMs,
+      });
+    }
+  };
+  pushGeo(uRes, "USGS");
+  pushGeo(eRes, "EMSC");
+  return seeded;
+}
+
+async function mergeRollingCatalog60d(
+  liveEvents14d: InternalSeismicEvent[],
+  centerLat: number,
+  centerLon: number,
+  radiusKm: number,
+  nowMs: number
+): Promise<InternalSeismicEvent[]> {
+  let existing: InternalSeismicEvent[] = [];
+  let alreadySeeded = false;
+
+  if (redis) {
+    try {
+      const [rawCat, rawSeed] = await Promise.all([
+        redis.get(CATALOG_60D_KEY),
+        redis.get(CATALOG_SEED_KEY),
+      ]);
+      alreadySeeded = Boolean(rawSeed);
+      if (rawCat) {
+        const parsed = (typeof rawCat === "string" ? JSON.parse(rawCat) : rawCat) as CompactCatalogEntry[];
+        if (Array.isArray(parsed)) {
+          existing = parsed
+            .filter(
+              (c) =>
+                c &&
+                Number.isFinite(c.m) &&
+                Number.isFinite(c.la) &&
+                Number.isFinite(c.lo) &&
+                Number.isFinite(c.t)
+            )
+            .map((c) => ({
+              mag: c.m,
+              magType: c.mt ?? null,
+              depthKm: Number.isFinite(c.d) ? c.d : 15,
+              distKm: haversineKm(centerLat, centerLon, c.la, c.lo),
+              place: "",
+              source: c.s || "EMSC",
+              timeUtc: new Date(c.t).toISOString(),
+              lat: c.la,
+              lon: c.lo,
+              timeMs: c.t,
+            }));
+        }
+      }
+    } catch (err) {
+      console.warn("[TECTRA Seismicity] catalog60d Redis read skipped:", err);
+    }
+  }
+
+  let combined: InternalSeismicEvent[] = [...existing, ...liveEvents14d];
+
+  if (existing.length < 60 && !alreadySeeded) {
+    try {
+      const backfill = await fetchCatalog60dBackfill(centerLat, centerLon, radiusKm, nowMs);
+      if (backfill.length > 0) {
+        combined = [...combined, ...backfill];
+      }
+      if (redis) {
+        await redis.set(CATALOG_SEED_KEY, "1", { ex: CATALOG_SEED_TTL_SEC });
+      }
+    } catch (err) {
+      console.warn("[TECTRA Seismicity] 60d backfill skipped:", err);
+    }
+  }
+
+  const cutoffMs = nowMs - CATALOG_60D_WINDOW_DAYS * 86_400_000;
+  const bounded = combined.filter(
+    (ev) => ev.distKm <= radiusKm && ev.timeMs >= cutoffMs && ev.timeMs <= nowMs + 60_000 && ev.mag >= 1.8
+  );
+  const merged = deduplicateEvents(bounded).slice(0, CATALOG_60D_MAX_EVENTS);
+
+  if (redis && merged.length > 0) {
+    try {
+      const compact: CompactCatalogEntry[] = merged.map((ev) => ({
+        m: Number(ev.mag.toFixed(1)),
+        ...(ev.magType ? { mt: ev.magType } : {}),
+        la: Number(ev.lat.toFixed(4)),
+        lo: Number(ev.lon.toFixed(4)),
+        d: Number(ev.depthKm.toFixed(1)),
+        t: ev.timeMs,
+        s: ev.source,
+      }));
+      await redis.set(CATALOG_60D_KEY, JSON.stringify(compact));
+    } catch (err) {
+      console.warn("[TECTRA Seismicity] catalog60d Redis write skipped:", err);
+    }
+  }
+
+  return merged;
 }
 
 export async function fetchTrailing365dKopiliCounts(
@@ -697,9 +886,18 @@ export async function fetchLiveRegionalSeismicity(
     ).toFixed(3)
   );
 
+  const catalog60d = await mergeRollingCatalog60d(
+    unique,
+    centerLat,
+    centerLon,
+    radiusKm,
+    nowMs
+  );
+
   const oefForecast = computeEtasV12Forecast(
-    unique.map((ev) => ({
+    catalog60d.map((ev) => ({
       mag: ev.mag,
+      magType: ev.magType ?? null,
       lat: ev.lat,
       lon: ev.lon,
       depthKm: ev.depthKm,

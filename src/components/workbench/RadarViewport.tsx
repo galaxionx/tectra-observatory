@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import type { SeismicEvent } from "@/lib/telemetry-types";
+import type { OefSpatialHotspot, SeismicEvent } from "@/lib/telemetry-types";
 
 interface RadarViewportProps {
   slipMm: number;
@@ -11,6 +11,7 @@ interface RadarViewportProps {
   riskPct?: number;
   recentEvents?: SeismicEvent[];
   showLiveEvents?: boolean;
+  spatialHotspots?: OefSpatialHotspot[];
 }
 
 interface CityPin {
@@ -57,6 +58,12 @@ function getQuakeColor(mag: number): string {
   return "#00F0FF";
 }
 
+function getHotspotColor(relativeGain: number): string {
+  if (relativeGain >= 10) return "#FF2A36";
+  if (relativeGain >= 4) return "#F59E0B";
+  return "#00F0FF";
+}
+
 function formatUtcShort(iso: string): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
@@ -70,12 +77,15 @@ export default function RadarViewport({
   riskPct = 0,
   recentEvents = [],
   showLiveEvents = true,
+  spatialHotspots = [],
 }: RadarViewportProps) {
   const [sliderPos, setSliderPos] = useState<number>(50);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [activeCity, setActiveCity] = useState<CityPin | null>(null);
   const [activeQuake, setActiveQuake] = useState<SeismicEvent | null>(null);
+  const [activeHotspot, setActiveHotspot] = useState<OefSpatialHotspot | null>(null);
   const [quakesVisible, setQuakesVisible] = useState<boolean>(true);
+  const [hotspotsVisible, setHotspotsVisible] = useState<boolean>(false);
   const [opticalError, setOpticalError] = useState<boolean>(false);
   const [failedHeatmapSrc, setFailedHeatmapSrc] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(0);
@@ -118,6 +128,26 @@ export default function RadarViewport({
         return { ev, x, y, rPx, color: getQuakeColor(ev.mag), isRecent48h };
       });
   }, [recentEvents, showLiveEvents, isLiveBaseline, nowMs]);
+
+  const plottedHotspots = useMemo(() => {
+    if (!isLiveBaseline || !spatialHotspots || spatialHotspots.length === 0) return [];
+    return spatialHotspots
+      .filter(
+        (h) =>
+          h.lon >= BBOX.minLon - 0.15 &&
+          h.lon <= BBOX.maxLon + 0.15 &&
+          h.lat >= BBOX.minLat - 0.15 &&
+          h.lat <= BBOX.maxLat + 0.15
+      )
+      .map((h) => {
+        const x = ((h.lon - BBOX.minLon) / (BBOX.maxLon - BBOX.minLon)) * 100;
+        const y = ((BBOX.maxLat - h.lat) / (BBOX.maxLat - BBOX.minLat)) * 100;
+        const norm = Math.min(1, Math.max(0, (Math.log1p(h.relativeGain) - Math.log1p(1.35)) / (Math.log1p(18) - Math.log1p(1.35))));
+        const opacity = Number((0.16 + norm * 0.26).toFixed(3));
+        const radius = Number((2.8 + norm * 3.4).toFixed(2));
+        return { h, x, y, color: getHotspotColor(h.relativeGain), opacity, radius };
+      });
+  }, [isLiveBaseline, spatialHotspots]);
 
   const satelliteImageUrl =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=91.2,25.1,93.4,26.7&bboxSR=4326&imageSR=4326&size=1200,850&format=jpg&f=image";
@@ -266,6 +296,24 @@ export default function RadarViewport({
                 QUAKES ({plottedQuakes.length})
               </button>
             )}
+            {isLiveBaseline && plottedHotspots.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHotspotsVisible((v) => {
+                    if (v) setActiveHotspot(null);
+                    return !v;
+                  });
+                }}
+                className={`px-2 py-0.5 rounded border text-[10px] font-mono transition-colors cursor-pointer ${
+                  hotspotsVisible
+                    ? "bg-[#F59E0B]/10 border-[#F59E0B]/35 text-[#F59E0B]"
+                    : "bg-zinc-900 border-white/10 text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                ACTIVITY ZONES
+              </button>
+            )}
             <div className="text-[11px] font-mono text-zinc-500 hidden sm:block">
               Drag divider to inspect subsurface radar
             </div>
@@ -363,6 +411,54 @@ export default function RadarViewport({
             </div>
           </div>
 
+          {/* 7-Day ETAS-i v1.2 Spatial Hotspot Overlay */}
+          {hotspotsVisible && plottedHotspots.length > 0 && (
+            <>
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none z-10"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  {plottedHotspots.map((hs, idx) => (
+                    <radialGradient key={`hs-grad-${idx}`} id={`etas-hs-${idx}`}>
+                      <stop offset="0%" stopColor={hs.color} stopOpacity={hs.opacity} />
+                      <stop offset="55%" stopColor={hs.color} stopOpacity={hs.opacity * 0.42} />
+                      <stop offset="100%" stopColor={hs.color} stopOpacity={0} />
+                    </radialGradient>
+                  ))}
+                </defs>
+                {plottedHotspots.map((hs, idx) => (
+                  <ellipse
+                    key={`hs-el-${hs.h.lat}-${hs.h.lon}-${idx}`}
+                    cx={hs.x}
+                    cy={hs.y}
+                    rx={hs.radius}
+                    ry={hs.radius * 1.25}
+                    fill={`url(#etas-hs-${idx})`}
+                  />
+                ))}
+              </svg>
+              {plottedHotspots.map((hs, idx) => (
+                <button
+                  key={`hs-hit-${hs.h.lat}-${hs.h.lon}-${idx}`}
+                  type="button"
+                  aria-label={`7D hotspot ${hs.h.lat.toFixed(1)}N ${hs.h.lon.toFixed(1)}E`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveCity(null);
+                    setActiveQuake(null);
+                    setActiveHotspot(hs.h);
+                  }}
+                  onMouseEnter={() => setActiveHotspot(hs.h)}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full z-20 cursor-pointer border border-transparent hover:border-white/40 transition-colors"
+                />
+              ))}
+            </>
+          )}
+
           {/* Live Earthquake Epicenters */}
           {quakesVisible &&
             plottedQuakes.map((q, idx) => (
@@ -373,6 +469,7 @@ export default function RadarViewport({
                 onClick={(e) => {
                   e.stopPropagation();
                   setActiveCity(null);
+                  setActiveHotspot(null);
                   setActiveQuake(q.ev);
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
@@ -418,6 +515,7 @@ export default function RadarViewport({
               onClick={(e) => {
                 e.stopPropagation();
                 setActiveQuake(null);
+                setActiveHotspot(null);
                 setActiveCity(city);
               }}
               onMouseDown={(e) => e.stopPropagation()}
@@ -432,12 +530,22 @@ export default function RadarViewport({
           ))}
 
           {/* Cartographic Edge Elements */}
-          <div className="absolute bottom-3 left-3 flex items-center gap-3 text-[10px] font-mono text-zinc-300 pointer-events-none bg-black/60 px-2 py-1 rounded border border-white/10">
-            <span>↑ N</span>
-            <span className="text-white/20">|</span>
-            <span>Scale: 50 km</span>
-            <span className="text-white/20">|</span>
-            <span>25.75°N, 92.25°E</span>
+          <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none z-20">
+            {hotspotsVisible && plottedHotspots.length > 0 && (
+              <div
+                title="ETAS-i v1.2 0.1° clustering map (verified Spatial S-IGPE +0.28)"
+                className="pointer-events-auto px-2 py-0.5 rounded bg-black/75 border border-[#F59E0B]/30 text-[9.5px] font-mono text-zinc-200 tracking-tight"
+              >
+                7-DAY ACTIVE ZONES · LIVE
+              </div>
+            )}
+            <div className="flex items-center gap-3 text-[10px] font-mono text-zinc-300 bg-black/60 px-2 py-1 rounded border border-white/10">
+              <span>↑ N</span>
+              <span className="text-white/20">|</span>
+              <span>Scale: 50 km</span>
+              <span className="text-white/20">|</span>
+              <span>25.75°N, 92.25°E</span>
+            </div>
           </div>
         </div>
 
@@ -502,6 +610,35 @@ export default function RadarViewport({
             <button
               type="button"
               onClick={() => setActiveQuake(null)}
+              className="text-zinc-500 hover:text-white font-mono text-xs px-2 py-1 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Selected Spatial Hotspot Popover */}
+        {activeHotspot && (
+          <div className="mt-3.5 p-3.5 bg-zinc-900/80 rounded-xl border border-white/[0.08] flex items-start justify-between text-xs">
+            <div className="space-y-0.5">
+              <div className="font-mono text-[10px] font-semibold tracking-wider uppercase" style={{ color: getHotspotColor(activeHotspot.relativeGain) }}>
+                ACTIVE TREMOR ZONE
+              </div>
+              <div className="text-[11px] text-zinc-200">
+                <span className="font-medium text-white">
+                  {activeHotspot.relativeGain.toFixed(1)}× busier than average
+                </span>
+                {" · "}
+                ~{((1 - Math.exp(-activeHotspot.rate7d)) * 100).toFixed(1)}% chance within 11 km this week
+                {" · "}
+                <span className="font-mono text-zinc-400">
+                  {activeHotspot.lat.toFixed(1)}°N, {activeHotspot.lon.toFixed(1)}°E
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveHotspot(null)}
               className="text-zinc-500 hover:text-white font-mono text-xs px-2 py-1 cursor-pointer"
             >
               ✕

@@ -1,4 +1,9 @@
-import type { OefForecast, OefHorizonForecast } from "@/lib/telemetry-types";
+import gemFaultsData from "@/data/ne_india_gem_faults_compact.json";
+import type {
+  OefForecast,
+  OefHorizonForecast,
+  OefSpatialHotspot,
+} from "@/lib/telemetry-types";
 
 export interface OefEventInput {
   mag: number;
@@ -15,9 +20,27 @@ export interface Trailing365Counts {
   source?: string;
 }
 
+interface CompactGemFault {
+  n: string;
+  s: string;
+  lat: number;
+  lon: number;
+  st: number;
+  len: number;
+  p: number[][];
+}
+
 export const KOPILI_CENTER = { lat: 25.75, lon: 92.25 } as const;
 export const KOPILI_RADIUS_KM = 250.0;
 const EARTH_RADIUS_KM = 6371.0;
+
+// RadarViewport geographic bounds for 0.1-deg hotspot export
+const HOTSPOT_BBOX = {
+  minLat: 25.0,
+  maxLat: 26.8,
+  minLon: 91.1,
+  maxLon: 93.5,
+} as const;
 
 // Exact fitted AnisotropicETASi-v1.2 parameters (2000-2020 NE India, Mc = 4.5)
 export const ETAS_V1_2_PARAMS = {
@@ -39,40 +62,30 @@ export const ETAS_V1_2_PARAMS = {
   deepWeightNorm: 0.73561,
 } as const;
 
-// Primary NE India GEM active fault traces (matches TECTRA catalog.py fallback)
-const PRIMARY_FAULTS: Record<string, Array<[number, number]>> = {
-  Kopili_Fault: [
-    [26.8, 91.5],
-    [26.2, 91.95],
-    [25.75, 92.25],
-    [25.1, 92.75],
-    [24.5, 93.2],
-  ],
-  Dauki_Thrust: [
-    [25.18, 89.8],
-    [25.16, 91.0],
-    [25.14, 92.1],
-    [25.12, 93.0],
-  ],
-  Oldham_Fault: [
-    [26.05, 90.55],
-    [25.92, 90.95],
-    [25.78, 91.35],
-  ],
-  Naga_Disang_Thrust: [
-    [25.5, 93.6],
-    [26.15, 94.25],
-    [26.8, 94.9],
-    [27.35, 95.6],
-  ],
-  Himalayan_MFT: [
-    [26.85, 88.2],
-    [26.95, 89.8],
-    [27.1, 91.5],
-    [27.35, 93.2],
-    [27.7, 95.1],
-  ],
-};
+// 12 calibrated seismogenic receiver nodes matching TECTRA src/tectra/oef/coulomb.py
+export const NE_INDIA_RECEIVER_NODES: ReadonlyArray<{
+  name: string;
+  faultSystem: "Kopili" | "Dauki" | "Shillong";
+  lat: number;
+  lon: number;
+  depthKm: number;
+  strikeDeg: number;
+  dipDeg: number;
+  rakeDeg: number;
+}> = [
+  { name: "Kopili North", faultSystem: "Kopili", lat: 26.7, lon: 92.05, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Sonitpur", faultSystem: "Kopili", lat: 26.4, lon: 92.12, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Nagaon", faultSystem: "Kopili", lat: 26.08, lon: 92.18, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Kopili Core", faultSystem: "Kopili", lat: 25.75, lon: 92.25, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Kopili South", faultSystem: "Kopili", lat: 25.35, lon: 92.5, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Barak-Kopili", faultSystem: "Kopili", lat: 24.95, lon: 92.75, depthKm: 15.0, strikeDeg: 148.0, dipDeg: 75.0, rakeDeg: 170.0 },
+  { name: "Dauki West", faultSystem: "Dauki", lat: 25.15, lon: 90.6, depthKm: 18.0, strikeDeg: 92.0, dipDeg: 55.0, rakeDeg: 90.0 },
+  { name: "Dauki Central", faultSystem: "Dauki", lat: 25.15, lon: 91.45, depthKm: 18.0, strikeDeg: 92.0, dipDeg: 55.0, rakeDeg: 90.0 },
+  { name: "Dauki East", faultSystem: "Dauki", lat: 25.12, lon: 92.15, depthKm: 18.0, strikeDeg: 92.0, dipDeg: 55.0, rakeDeg: 90.0 },
+  { name: "Oldham West", faultSystem: "Shillong", lat: 25.75, lon: 90.65, depthKm: 15.0, strikeDeg: 112.0, dipDeg: 57.0, rakeDeg: 90.0 },
+  { name: "Shillong Plateau", faultSystem: "Shillong", lat: 25.6, lon: 91.4, depthKm: 15.0, strikeDeg: 112.0, dipDeg: 57.0, rakeDeg: 90.0 },
+  { name: "Oldham East", faultSystem: "Shillong", lat: 25.55, lon: 91.9, depthKm: 15.0, strikeDeg: 112.0, dipDeg: 57.0, rakeDeg: 90.0 },
+];
 
 interface FaultSegment {
   xKm: number;
@@ -104,8 +117,8 @@ export function haversineKm(
 function latLonToLocalKm(
   lat: number,
   lon: number,
-  centerLat = KOPILI_CENTER.lat,
-  centerLon = KOPILI_CENTER.lon
+  centerLat: number = KOPILI_CENTER.lat,
+  centerLon: number = KOPILI_CENTER.lon
 ): [number, number] {
   const cosLat = Math.cos(toRad(centerLat));
   return [
@@ -127,18 +140,27 @@ function segmentStrikeDeg(
   return (((Math.atan2(dx, dy) * 180) / Math.PI) % 180 + 180) % 180;
 }
 
+// All 135 real GEM Global Active Faults segments clipped to NE India (16.8 KB compact table)
 const FAULT_SEGMENTS: FaultSegment[] = (() => {
+  const faults = gemFaultsData as CompactGemFault[];
   const out: FaultSegment[] = [];
-  for (const trace of Object.values(PRIMARY_FAULTS)) {
-    for (let i = 0; i < trace.length - 1; i++) {
-      const [lat1, lon1] = trace[i];
-      const [lat2, lon2] = trace[i + 1];
-      const [xKm, yKm] = latLonToLocalKm(0.5 * (lat1 + lat2), 0.5 * (lon1 + lon2));
-      out.push({ xKm, yKm, strikeDeg: segmentStrikeDeg(lat1, lon1, lat2, lon2) });
+  for (const fault of faults) {
+    if (Array.isArray(fault.p) && fault.p.length >= 2) {
+      for (let i = 0; i < fault.p.length - 1; i++) {
+        const [lat1, lon1] = fault.p[i];
+        const [lat2, lon2] = fault.p[i + 1];
+        const [xKm, yKm] = latLonToLocalKm(0.5 * (lat1 + lat2), 0.5 * (lon1 + lon2));
+        out.push({ xKm, yKm, strikeDeg: segmentStrikeDeg(lat1, lon1, lat2, lon2) });
+      }
+    } else if (Number.isFinite(fault.lat) && Number.isFinite(fault.lon)) {
+      const [xKm, yKm] = latLonToLocalKm(fault.lat, fault.lon);
+      out.push({ xKm, yKm, strikeDeg: Number.isFinite(fault.st) ? fault.st : 0 });
     }
   }
   return out;
 })();
+
+export const GEM_FAULT_COUNT = (gemFaultsData as CompactGemFault[]).length;
 
 function nearestFaultStrike(
   lat: number,
@@ -167,18 +189,41 @@ const KOPILI_CELL_AREA_KM2 =
   KOPILI_GRID_STEP *
   (111.32 * Math.cos(toRad(KOPILI_CENTER.lat)) * KOPILI_GRID_STEP);
 
-const KOPILI_EVAL_CELLS: Array<{ xKm: number; yKm: number }> = (() => {
-  const cells: Array<{ xKm: number; yKm: number }> = [];
+interface EvalCell {
+  lat: number;
+  lon: number;
+  xKm: number;
+  yKm: number;
+  inHotspotBox: boolean;
+}
+
+const KOPILI_EVAL_CELLS: EvalCell[] = (() => {
+  const cells: EvalCell[] = [];
   for (let lat = 23.5; lat <= 28.001; lat += KOPILI_GRID_STEP) {
+    const rLat = Number(lat.toFixed(1));
     for (let lon = 90.0; lon <= 94.501; lon += KOPILI_GRID_STEP) {
-      if (haversineKm(lat, lon, KOPILI_CENTER.lat, KOPILI_CENTER.lon) <= KOPILI_RADIUS_KM) {
-        const [xKm, yKm] = latLonToLocalKm(lat, lon);
-        cells.push({ xKm, yKm });
+      const rLon = Number(lon.toFixed(1));
+      if (haversineKm(rLat, rLon, KOPILI_CENTER.lat, KOPILI_CENTER.lon) <= KOPILI_RADIUS_KM) {
+        const [xKm, yKm] = latLonToLocalKm(rLat, rLon);
+        const inHotspotBox =
+          rLat >= HOTSPOT_BBOX.minLat &&
+          rLat <= HOTSPOT_BBOX.maxLat &&
+          rLon >= HOTSPOT_BBOX.minLon &&
+          rLon <= HOTSPOT_BBOX.maxLon;
+        cells.push({ lat: rLat, lon: rLon, xKm, yKm, inHotspotBox });
       }
     }
   }
   return cells;
 })();
+
+const HOTSPOT_CELL_INDICES: number[] = KOPILI_EVAL_CELLS.reduce<number[]>(
+  (acc, cell, idx) => {
+    if (cell.inHotspotBox) acc.push(idx);
+    return acc;
+  },
+  []
+);
 
 /** Homogenize heterogeneous magnitude scales to Mw (NE India OR / Scordilis 2006 / Das & Meneses 2021). */
 export function homogenizeToMw(
@@ -236,6 +281,69 @@ export function computeBPositive(
   };
 }
 
+/** Fixed event-count rolling b+ estimator (default N=50 / 250) matching TECTRA b_positive.py. */
+export function computeEventCountBPositive(
+  eventsAsc: OefEventInput[],
+  shortN = 50,
+  longN = 250,
+  minDiff = 0.2,
+  minPairs = 12
+): {
+  bPlusN50: number | null;
+  bPlusSe: number | null;
+  bPlusN250: number | null;
+  deltaBPlusN: number | null;
+  nPairsShort: number;
+  spanDays: number;
+} {
+  const sorted = [...eventsAsc]
+    .filter((ev) => Number.isFinite(ev.timeMs) && Number.isFinite(ev.mag))
+    .sort((a, b) => a.timeMs - b.timeMs);
+
+  const kop = sorted.filter(
+    (ev) => haversineKm(ev.lat, ev.lon, KOPILI_CENTER.lat, KOPILI_CENTER.lon) <= KOPILI_RADIUS_KM
+  );
+  const pool = kop.length >= shortN ? kop : sorted;
+
+  const shortSlice = pool.slice(Math.max(0, pool.length - shortN));
+  const longSlice = pool.slice(Math.max(0, pool.length - longN));
+
+  const shortRes = computeBPositive(
+    shortSlice.map((ev) => homogenizeToMw(ev.mag, ev.magType).mw),
+    minDiff,
+    minPairs
+  );
+  const longRes = computeBPositive(
+    longSlice.map((ev) => homogenizeToMw(ev.mag, ev.magType).mw),
+    minDiff,
+    minPairs
+  );
+
+  const deltaBPlusN =
+    shortRes.bPlus !== null && longRes.bPlus !== null
+      ? Number((shortRes.bPlus - longRes.bPlus).toFixed(4))
+      : null;
+
+  const spanDays =
+    shortSlice.length >= 2
+      ? Number(
+          Math.max(
+            0,
+            (shortSlice[shortSlice.length - 1].timeMs - shortSlice[0].timeMs) / 86_400_000
+          ).toFixed(2)
+        )
+      : 0;
+
+  return {
+    bPlusN50: shortRes.bPlus,
+    bPlusSe: shortRes.bSe,
+    bPlusN250: longRes.bPlus,
+    deltaBPlusN,
+    nPairsShort: shortRes.nPairs,
+    spanDays,
+  };
+}
+
 function faultVectors(
   strikeDeg: number,
   dipDeg: number,
@@ -274,11 +382,14 @@ function singleSourceDcfsKpa(
   srcDepthKm: number,
   mw: number,
   srcStrikeDeg = 148.0,
+  srcDipDeg = 75.0,
+  srcRakeDeg = 170.0,
   receiverDepthKm = 15.0,
   receiverStrikeDeg = 148.0,
   receiverDipDeg = 75.0,
   receiverRakeDeg = 170.0,
   muPrime = 0.4,
+  minSoftenKm = 0.0,
   nu = 0.25
 ): number {
   const rx = -srcDxKm * 1000.0;
@@ -287,14 +398,14 @@ function singleSourceDcfsKpa(
 
   const m0 = Math.pow(10, 1.5 * mw + 9.05);
   const lengthKm = Math.min(85.0, Math.max(1.5, Math.pow(10, -2.44 + 0.59 * mw)));
-  const softenM = 0.5 * lengthKm * 1000.0;
+  const softenM = Math.max(0.5 * lengthKm, minSoftenKm) * 1000.0;
 
   const r2 = rx * rx + ry * ry + rz * rz + softenM * softenM;
   const r = Math.sqrt(Math.max(r2, 1.0));
   const r3 = r * r2;
   const g: [number, number, number] = [rx / r, ry / r, rz / r];
 
-  const src = faultVectors(srcStrikeDeg, receiverDipDeg, receiverRakeDeg);
+  const src = faultVectors(srcStrikeDeg, srcDipDeg, srcRakeDeg);
   const rec = faultVectors(receiverStrikeDeg, receiverDipDeg, receiverRakeDeg);
 
   // Symmetric double-couple moment tensor M_pq = M0 * (n_p s_q + n_q s_p)
@@ -377,6 +488,101 @@ export function computeKopiliDcfsKpa(
   };
 }
 
+/** 12-node multi-fault 3D double-couple dCFS (Kopili 6, Dauki 3, Shillong/Oldham 3) with 3 km floor. */
+export function computeMultinodeDcfsKpa(
+  events: OefEventInput[],
+  nowMs: number,
+  lookbackDays = 60.0,
+  minMw = 3.5,
+  maxSourceDistKm = 120.0,
+  muPrime = 0.4,
+  minSoftenKm = 3.0
+): {
+  peakPositiveDcfsKpa: number;
+  peakNodeName: string;
+  peakFaultSystem: string;
+  kopiliCoreDcfsKpa: number;
+  meanKopiliDcfsKpa: number;
+  nSourceEvents: number;
+} {
+  const cutoffMs = nowMs - lookbackDays * 86_400_000;
+  const sources = events
+    .filter((ev) => ev.timeMs >= cutoffMs && ev.timeMs < nowMs)
+    .map((ev) => ({
+      lat: ev.lat,
+      lon: ev.lon,
+      depthKm: Math.max(0, ev.depthKm),
+      mw: homogenizeToMw(ev.mag, ev.magType).mw,
+      strike: nearestFaultStrike(ev.lat, ev.lon, 60.0),
+    }))
+    .filter((s) => Number.isFinite(s.mw) && s.mw >= minMw);
+
+  if (sources.length === 0) {
+    return {
+      peakPositiveDcfsKpa: 0,
+      peakNodeName: "Kopili Core",
+      peakFaultSystem: "Kopili",
+      kopiliCoreDcfsKpa: 0,
+      meanKopiliDcfsKpa: 0,
+      nSourceEvents: 0,
+    };
+  }
+
+  let peakPos = -1.0;
+  let peakNodeName = "Kopili Core";
+  let peakFaultSystem = "Kopili";
+  let kopiliCoreVal = 0;
+  const kopiliVals: number[] = [];
+  const usedIdx = new Set<number>();
+
+  for (const node of NE_INDIA_RECEIVER_NODES) {
+    let acc = 0;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      if (haversineKm(s.lat, s.lon, node.lat, node.lon) > maxSourceDistKm) continue;
+      usedIdx.add(i);
+      const [sx, sy] = latLonToLocalKm(s.lat, s.lon, node.lat, node.lon);
+      const val = singleSourceDcfsKpa(
+        sx,
+        sy,
+        s.depthKm,
+        s.mw,
+        s.strike ?? node.strikeDeg,
+        node.dipDeg,
+        node.rakeDeg,
+        node.depthKm,
+        node.strikeDeg,
+        node.dipDeg,
+        node.rakeDeg,
+        muPrime,
+        minSoftenKm
+      );
+      if (Number.isFinite(val)) acc += val;
+    }
+    if (node.faultSystem === "Kopili") kopiliVals.push(acc);
+    if (node.name === "Kopili Core") kopiliCoreVal = acc;
+    if (acc > peakPos) {
+      peakPos = acc;
+      peakNodeName = node.name;
+      peakFaultSystem = node.faultSystem;
+    }
+  }
+
+  const meanKopili =
+    kopiliVals.length > 0
+      ? kopiliVals.reduce((a, b) => a + b, 0) / kopiliVals.length
+      : 0;
+
+  return {
+    peakPositiveDcfsKpa: Number(Math.max(0, peakPos).toFixed(4)),
+    peakNodeName: peakPos > 0 ? peakNodeName : "Kopili Core",
+    peakFaultSystem: peakPos > 0 ? peakFaultSystem : "Kopili",
+    kopiliCoreDcfsKpa: Number(kopiliCoreVal.toFixed(4)),
+    meanKopiliDcfsKpa: Number(meanKopili.toFixed(4)),
+    nSourceEvents: usedIdx.size,
+  };
+}
+
 function temporalKernel(dtDays: number): number {
   const dt = Math.max(dtDays, 0);
   return (
@@ -441,7 +647,8 @@ function toHorizon(expectedCount: number): OefHorizonForecast {
 }
 
 /**
- * Exact TypeScript port of rate-conserved Anisotropic ETAS-i v1.2 forecast.
+ * Exact TypeScript port of rate-conserved Anisotropic ETAS-i v1.2 forecast
+ * with 135 real GEM NE India faults, N=50 b+, 12-node dCFS, and 0.1-deg spatial hotspots.
  * Strictly causal: only ingests events with ``timeMs < nowMs``.
  */
 export function computeEtasV12Forecast(
@@ -479,6 +686,15 @@ export function computeEtasV12Forecast(
   let trig7Mc = 0;
   let trig30Mc = 0;
 
+  const bgCell7dM3 = ((1.0 - etaEff) * ancM3 * 7.0) / Math.max(1, KOPILI_EVAL_CELLS.length);
+  const hsCellRates = new Float64Array(HOTSPOT_CELL_INDICES.length);
+  hsCellRates.fill(bgCell7dM3);
+  const cellToHs = new Int32Array(KOPILI_EVAL_CELLS.length).fill(-1);
+  for (let h = 0; h < HOTSPOT_CELL_INDICES.length; h++) {
+    cellToHs[HOTSPOT_CELL_INDICES[h]] = h;
+  }
+
+  const pastEvents: OefEventInput[] = [];
   const kopiliMags14dAsc: Array<{ t: number; mw: number }> = [];
   let shallowCount14d = 0;
   let deepCount14d = 0;
@@ -489,6 +705,7 @@ export function computeEtasV12Forecast(
     }
     const { mw } = homogenizeToMw(ev.mag, ev.magType);
     if (!Number.isFinite(mw)) continue;
+    pastEvents.push(ev);
 
     const distKm = haversineKm(ev.lat, ev.lon, KOPILI_CENTER.lat, KOPILI_CENTER.lon);
     if (ev.timeMs >= cutoff14dMs && distKm <= KOPILI_RADIUS_KM) {
@@ -513,8 +730,15 @@ export function computeEtasV12Forecast(
     const [ex, ey] = latLonToLocalKm(ev.lat, ev.lon);
     const strike = nearestFaultStrike(ev.lat, ev.lon, 60.0);
     let fracSum = 0;
-    for (const cell of KOPILI_EVAL_CELLS) {
-      fracSum += spatialKernel(cell.xKm - ex, cell.yKm - ey, mw, strike);
+    const hsScale = p7 * KOPILI_CELL_AREA_KM2 * grM3 * compRatioM3;
+    for (let ci = 0; ci < KOPILI_EVAL_CELLS.length; ci++) {
+      const cell = KOPILI_EVAL_CELLS[ci];
+      const ker = spatialKernel(cell.xKm - ex, cell.yKm - ey, mw, strike);
+      fracSum += ker;
+      const hi = cellToHs[ci];
+      if (hi >= 0 && hsScale > 1e-8) {
+        hsCellRates[hi] += hsScale * ker;
+      }
     }
     const frac = Math.min(1.0, fracSum * KOPILI_CELL_AREA_KM2);
 
@@ -529,7 +753,30 @@ export function computeEtasV12Forecast(
     0.2,
     10
   );
-  const dcfs = computeKopiliDcfsKpa(events, nowMs, 30.0, 4.2);
+  const bN50 = computeEventCountBPositive(pastEvents, 50, 250, 0.2, 12);
+  const dcfs = computeKopiliDcfsKpa(pastEvents, nowMs, 30.0, 4.2);
+  const dcfs12 = computeMultinodeDcfsKpa(pastEvents, nowMs, 60.0, 3.5, 120.0);
+
+  let hsMean = 0;
+  for (let h = 0; h < hsCellRates.length; h++) hsMean += hsCellRates[h];
+  hsMean = hsCellRates.length > 0 ? Math.max(hsMean / hsCellRates.length, 1e-9) : 1e-9;
+
+  const spatialHotspots: OefSpatialHotspot[] = [];
+  for (let h = 0; h < HOTSPOT_CELL_INDICES.length; h++) {
+    const rate = hsCellRates[h];
+    const rel = rate / hsMean;
+    if (rel >= 1.35) {
+      const cell = KOPILI_EVAL_CELLS[HOTSPOT_CELL_INDICES[h]];
+      spatialHotspots.push({
+        lat: cell.lat,
+        lon: cell.lon,
+        rate7d: Number(rate.toFixed(5)),
+        relativeGain: Number(rel.toFixed(2)),
+      });
+    }
+  }
+  spatialHotspots.sort((a, b) => b.rate7d - a.rate7d);
+  const topHotspots = spatialHotspots.slice(0, 28);
 
   const expM3_24h = (1.0 - etaEff) * ancM3 * 1.0 + trig1Mc * grM3 * compRatioM3;
   const expM3_7d = (1.0 - etaEff) * ancM3 * 7.0 + trig7Mc * grM3 * compRatioM3;
@@ -543,14 +790,22 @@ export function computeEtasV12Forecast(
     m3_7d: toHorizon(expM3_7d),
     m4_7d: toHorizon(expM4_7d),
     m5_30d: toHorizon(expM5_30d),
-    bPositive: bPlus,
+    bPositive: bN50.bPlusN50 ?? bPlus,
+    bPlusN50: bN50.bPlusN50,
+    bPlusSe: bN50.bPlusSe,
+    deltaBPlusN: bN50.deltaBPlusN,
+    bPlusSpanDays: bN50.spanDays,
     dcfsTotalKpa: dcfs.dcfsTotalKpa,
     dcfsShallowKpa: dcfs.dcfsShallowKpa,
     nLoadingEvents: dcfs.nLoadingEvents,
+    peakDcfsKpa: dcfs12.peakPositiveDcfsKpa,
+    peakDcfsNode: dcfs12.peakNodeName,
+    peakDcfsFault: dcfs12.peakFaultSystem,
     shallowCount14d,
     deepCount14d,
     trailingM3PerDay: Number(ancM3.toFixed(4)),
     trailingM4PerWeek: Number((ancM4 * 7.0).toFixed(4)),
+    spatialHotspots: topHotspots,
     updatedAtUtc: new Date(nowMs).toISOString(),
   };
 }
