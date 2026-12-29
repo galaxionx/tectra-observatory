@@ -10,86 +10,86 @@ import MobileCoverflowCarousel, {
 const MOBILE_CAPABILITY_SLIDES: MobileCapabilitySlide[] = [
   {
     src: "https://www.esa.int/var/esa/storage/images/esa_multimedia/images/2021/03/amazon_rainforest/23215650-1-eng-GB/Amazon_rainforest_article.jpg",
-    alt: "Four-channel NISAR L-band radar combines phase, coherence, Copernicus GLO-30 DEM slope, and look angle with fixed non-amplifying scaling to eliminate mountain false spikes.",
+    alt: "Standard cameras are blocked by clouds and thick forests. NASA–ISRO's long-wave radar passes straight through Meghalaya's jungle canopy and corrects for steep hills to track real ground movement.",
     badge: "4-CHANNEL V6 L-BAND",
     badgeColor: "text-[#00F0FF] border-[#00F0FF]/35 bg-[#00F0FF]/15",
     title: "Seeing Through Dense Jungle",
-    subtitle: "NISAR V6 · 4-Channel + GLO-30 DEM Slope",
+    subtitle: "Space Radar · Sees Past Clouds & Trees",
     meta: [
-      { label: "Input Stack", value: "Phase · Coh · Slope · Look" },
-      { label: "Terrain Prior", value: "Copernicus GLO-30 DEM" },
-      { label: "Scaling", value: "Fixed Physical (Non-Amp)" },
-      { label: "Repeat Cycle", value: "12-Day (747 km Orbit)" },
+      { label: "What It Measures", value: "Ground Shift & Slope" },
+      { label: "Works Through", value: "Clouds, Rain & Jungle" },
+      { label: "Hill Correction", value: "3D Terrain Elevation" },
+      { label: "Scan Schedule", value: "Every 12 Days (From Space)" },
     ],
   },
   {
     src: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1000&q=85",
-    alt: "Continuous-Time BiGRU v4 tracks 3 to 8 variable satellite passes conditioned on elapsed-day intervals and cumulative Benioff seismic strain to ignore transient weather noise.",
+    alt: "Heavy monsoon moisture can look like ground movement in a single satellite scan. Our AI compares multiple passes over weeks to separate passing weather from genuine slow fault motion.",
     badge: "CONTINUOUS-TIME BiGRU v4",
     badgeColor: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/15",
     title: "Filtering Weather False Alarms",
-    subtitle: "Variable 3–8 Pass Memory & Δt Dynamics",
+    subtitle: "Time-Series AI · Ignores Rain & Humidity",
     meta: [
-      { label: "Sequence Window", value: "3–8 Variable Passes" },
-      { label: "Time Encoding", value: "Elapsed Δt Intervals" },
-      { label: "Seismic Coupling", value: "Benioff Strain Index" },
-      { label: "Architecture", value: "2-Layer BiGRU v4" },
+      { label: "How It Checks", value: "Compares Past Scans" },
+      { label: "Blocks Noise From", value: "Monsoon & Moisture" },
+      { label: "Time Memory", value: "3 to 6 Satellite Passes" },
+      { label: "Goal", value: "Zero Weather False Alarms" },
     ],
   },
   {
     src: "https://cdn.sanity.io/images/6hyh0jz5/production/a53dbdbf0937317a08151ebf9532196327e497b8-2106x1328.jpg",
-    alt: "Native-Masked Consensus Meta-Learner v2 applies -1e9 pre-softmax sensor validity gating and freshness decay across NISAR V6, Sentinel-1C/D V4, and BiGRU v4.",
+    alt: "Instead of trusting a single model, a master AI weighs readings from multiple satellites and timing patterns together — and safely skips any sensor that is temporarily offline.",
     badge: "MASKED META-LEARNER v2",
     badgeColor: "text-[#FF2A36] border-[#FF2A36]/35 bg-[#FF2A36]/15",
     title: "Multi-Brain AI Agreement",
-    subtitle: "Native -1e9 Validity Gating & Freshness Decay",
+    subtitle: "Cross-Check System · Never Relies on One Sensor",
     meta: [
-      { label: "AI Suite", value: "V6 · V4 · BiGRU v4 · Meta v2" },
-      { label: "Offline Mask", value: "Exact -1e9 Pre-Softmax" },
-      { label: "Outage Guard", value: "Skips Stale Overwrites" },
-      { label: "Key Warning", value: "Calibrated TTF & Confidence" },
+      { label: "Satellites Used", value: "NASA–ISRO & European Radar" },
+      { label: "Decision Rule", value: "All Sensors Must Agree" },
+      { label: "Safety Backup", value: "Ignores Offline Feeds" },
+      { label: "Output", value: "One Unified Fault Score" },
     ],
   },
   {
     src: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85",
-    alt: "Before an earthquake happens, rocks grind and bend miles underground. TECTRA measures millimeter surface ripples to calculate stress building 15 km deep along the Kopili Fault.",
+    alt: "Surface ripples reveal what is happening miles underground. TECTRA estimates how much strain is building deep along the Kopili, Dauki, and Shillong fault zones.",
     badge: "DEEP CRUST PHYSICS",
     badgeColor: "text-[#00F0FF] border-[#00F0FF]/35 bg-[#00F0FF]/15",
     title: "Underground Stress Mapping",
-    subtitle: "Pinpointing Fault Lockups 15 km Deep",
+    subtitle: "Deep Fault Physics · 15 km Below the Surface",
     meta: [
-      { label: "Danger Corridor", value: "Kopili Fault (Assam)" },
-      { label: "Fault Type", value: "Side-by-Side Grinding" },
-      { label: "Inspection Depth", value: "15 km Deep Underground" },
-      { label: "Normal Motion", value: "< 1 mm / Year Slow Slip" },
+      { label: "Depth Tracked", value: "Down to 15 km Deep" },
+      { label: "Monitored Faults", value: "Kopili · Dauki · Shillong" },
+      { label: "Tracks", value: "Stress Build-Up & Slip" },
+      { label: "Precision", value: "Millimeter Ground Shift" },
     ],
   },
   {
     src: "https://media.defense.gov/2020/Oct/14/2002516820/1200/1200/0/201014-X-MR661-001.JPG",
-    alt: "Satellites in orbit cross-check their phase maps against 16 permanent bedrock GPS stations and live micro-seismicity catalogs from NCS India, EMSC, and USGS across Assam–Meghalaya.",
+    alt: "Space radar readings are cross-checked against 16 permanent bedrock GPS stations and live tremor reports across Assam–Meghalaya to confirm real land motion every day.",
     badge: "GROUND TRUTH BACKUP",
     badgeColor: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/15",
     title: "GNSS & Live Micro-Seismicity",
-    subtitle: "16 GPS Stations + NCS India · EMSC · USGS",
+    subtitle: "Ground Truth · Bedrock GPS & Live Quake Sensors",
     meta: [
-      { label: "Ground Networks", value: "16 GPS + 3 Seismic" },
-      { label: "Plate Speed", value: "4 cm / Year into Mountains" },
-      { label: "Stress Physics", value: "Benioff Strain & b-Value" },
-      { label: "Coverage", value: "250 km Kopili Radius" },
+      { label: "Ground Networks", value: "16 GPS & 3 Quake Feeds" },
+      { label: "Plate Motion", value: "4 cm / Year Northeast" },
+      { label: "Quake Sources", value: "NCS India · EMSC · USGS" },
+      { label: "Watch Area", value: "250 km Around Kopili" },
     ],
   },
   {
     src: "https://www.zelladc.com/wp-content/uploads/2024/05/Server-room-challanges.jpg",
-    alt: "Every time NISAR or Sentinel-1C/D (6-day dual constellation) passes overhead, TECTRA automatically processes raw radar while a 15-minute seismic pulse keeps local earthquake stress fresh between orbits.",
+    alt: "Every 15 minutes, TECTRA automatically pulls live tremor reports from Indian and global seismic networks, refreshes regional risk odds, and grades its own past forecasts for accuracy.",
     badge: "24/7 AUTOMATION",
     badgeColor: "text-[#00F0FF] border-[#00F0FF]/35 bg-[#00F0FF]/15",
     title: "Hands-Free Cloud Pipeline",
-    subtitle: "NISAR L2 GUNW V1 + Sentinel-1C/D + 15-Min Pulse",
+    subtitle: "24/7 Live Updates · Indian & Global Quake Feeds",
     meta: [
-      { label: "Orbital Feeds", value: "NISAR (12d) · S1-C/D (6d)" },
-      { label: "Seismic Pulse", value: "NCS · EMSC · USGS (15m)" },
-      { label: "Orbital Sync", value: "Daily Kaggle v2.2 Runner" },
-      { label: "Update Speed", value: "Fresh Warning in < 4 Mins" },
+      { label: "Quake Networks", value: "NCS India · EMSC · USGS" },
+      { label: "Refresh Rate", value: "Every 15 Minutes" },
+      { label: "Self-Check", value: "Auto-Graded Weekly" },
+      { label: "Operation", value: "24/7 Automated Cloud" },
     ],
   },
 ];
@@ -103,13 +103,13 @@ export default function MobileCapabilitiesView() {
         {/* Clean Header */}
         <header className="px-4 pt-4">
           <div className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
-            SYSTEM ARCHITECTURE &amp; CAPABILITIES
+            HOW TECTRA WORKS
           </div>
           <h1 className="text-[1.5rem] font-semibold text-white leading-snug tracking-tight mt-1">
-            Translating petabytes of radar phase into tectonic foresight.
+            Turning space radar into clear earthquake insights.
           </h1>
           <p className="text-xs text-zinc-400 font-light mt-1.5 leading-relaxed">
-            Swipe through the six satellite radar, physics, and AI layers behind TECTRA.
+            Swipe through the six satellite, physics, and AI layers monitoring Northeast India.
           </p>
         </header>
 
