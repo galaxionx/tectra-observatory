@@ -1,9 +1,9 @@
 // src/app/layout.tsx
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import PageTransitionLoader from "@/components/ui/PageTransitionLoader";
-import MobileBlocker from "@/components/ui/MobileBlocker"
+import MobileBottomNav from "@/components/mobile/MobileBottomNav";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -23,6 +23,10 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#030508",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://tectra-observatory.vercel.app"
@@ -30,10 +34,18 @@ export const metadata: Metadata = {
   title: "TECTRA | Seeing through the crust. Dancing with the SARs.",
   description:
     "TECTRA V6 planetary geodetic observatory fusing 4-channel NISAR L-band, Sentinel-1C/D C-band, continuous-time BiGRU v4, and live regional micro-seismicity for NASA Space Apps 2026.",
+  appleWebApp: {
+    capable: true,
+    title: "TECTRA",
+    statusBarStyle: "black-translucent",
+  },
   icons: {
-    icon: "/tectra-logo.svg",
-    shortcut: "/tectra-logo.svg",
-    apple: "/tectra-logo.svg",
+    icon: [
+      { url: "/tectra-logo.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/icon-192.png",
+    apple: "/icon-192.png",
   },
   openGraph: {
     title: "TECTRA | Seeing through the crust. Dancing with the SARs.",
@@ -75,9 +87,11 @@ export default function RootLayout({
         className="bg-[#030508] text-[#E2E8F0] antialiased selection:bg-[#FF2A36] selection:text-white overflow-x-hidden"
         suppressHydrationWarning
       >
-        <MobileBlocker />
         <PageTransitionLoader />
         {children}
+        <div className="block lg:hidden">
+          <MobileBottomNav />
+        </div>
       </body>
     </html>
   );

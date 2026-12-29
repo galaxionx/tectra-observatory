@@ -7,6 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { CoverflowCarousel, CoverflowSlide } from "@/components/ui/coverflow-carousel";
 import LandingNavbar from "@/components/landing/LandingNavbar";
 import Starfield from "@/components/ui/Starfield";
+import MobileCapabilitiesView from "@/components/mobile/MobileCapabilitiesView";
 
 const CAPABILITY_SLIDES: CoverflowSlide[] = [
   {
@@ -97,7 +98,13 @@ const CAPABILITY_SLIDES: CoverflowSlide[] = [
 
 export default function CapabilitiesPage() {
   return (
-    <div className="relative min-h-screen bg-[#030508] text-zinc-100 selection:bg-[#00F0FF]/20 selection:text-[#00F0FF] overflow-x-hidden">
+    <>
+      <div className="block lg:hidden">
+        <MobileCapabilitiesView />
+      </div>
+
+      <div className="hidden lg:block">
+        <div className="relative min-h-screen bg-[#030508] text-zinc-100 selection:bg-[#00F0FF]/20 selection:text-[#00F0FF] overflow-x-hidden">
       {/* 1. Deep Space Starfield Canvas */}
       <Starfield />
       <LandingNavbar />
@@ -164,6 +171,8 @@ export default function CapabilitiesPage() {
           </Link>
         </div>
       </main>
-    </div>
+        </div>
+      </div>
+    </>
   );
 }

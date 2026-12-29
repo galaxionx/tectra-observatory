@@ -31,8 +31,8 @@ export default function LandingNavbar() {
       <header className="fixed top-4 left-0 right-0 z-50 px-4 sm:px-8 pointer-events-none">
         <div className="max-w-7xl mx-auto flex items-center justify-between h-14">
           
-          {/* Top-Left: Standalone TECTRA Emblem */}
-          <div className="w-12 md:w-32 flex items-center justify-start pointer-events-auto">
+          {/* Top-Left: Transparent Metallic TECTRA Wordmark */}
+          <div className="w-32 md:w-44 flex items-center justify-start pointer-events-auto">
             <Link
               href="/"
               onClick={() => {
@@ -40,17 +40,14 @@ export default function LandingNavbar() {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }
               }}
-              className="group flex items-center justify-center transition-transform duration-300 hover:scale-105"
+              className="group flex items-center justify-start transition-transform duration-300 hover:scale-[1.03]"
               aria-label="TECTRA Home"
             >
-              <div className="relative w-12 h-12 overflow-hidden flex-shrink-0">
-                <img
-                  src="/tectra-logo.svg"
-                  alt="TECTRA Logo"
-                  className="absolute left-1/2 -translate-x-1/2 w-[240%] h-[240%] max-w-none object-contain pointer-events-none filter drop-shadow-[0_0_12px_rgba(255,42,54,0.45)] transition-all duration-300 group-hover:drop-shadow-[0_0_20px_rgba(255,42,54,0.8)]"
-                  style={{ top: "-51%" }}
-                />
-              </div>
+              <img
+                src="/tectra-horizontal-dark.png"
+                alt="TECTRA"
+                className="h-7 md:h-8 w-auto object-contain shrink-0 pointer-events-none"
+              />
             </Link>
           </div>
 
@@ -126,7 +123,7 @@ export default function LandingNavbar() {
           </div>
 
           {/* Top-Right: Launch Button (hidden on /workbench while preserving grid balance) */}
-          <div className="w-12 md:w-32 flex items-center justify-end">
+          <div className="w-32 md:w-44 flex items-center justify-end">
             {!isWorkbench && (
               <div className="hidden md:flex pointer-events-auto items-center">
                 <FlightButton

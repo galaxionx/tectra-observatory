@@ -15,6 +15,7 @@ import RegionalSeismicityCard from "@/components/workbench/RegionalSeismicityCar
 import CrustalDepthCard from "@/components/workbench/CrustalDepthCard";
 import SatellitePassCard from "@/components/workbench/SatellitePassCard";
 import TelemetrySyncCard from "@/components/workbench/TelemetrySyncCard";
+import MobileWorkbenchView from "@/components/mobile/MobileWorkbenchView";
 import {
   clampProbability,
   deriveHazardStatus,
@@ -359,13 +360,42 @@ export default function WorkbenchPage() {
       ? "SIMULATED STRESS"
       : undefined;
 
+  const lastSyncedText = useMemo(() => {
+    const raw = liveSeismicity?.fetchedAt ?? liveData?.timestamp ?? null;
+    if (!raw) return "Assam–Meghalaya · Kopili Fault";
+    const ms = Date.parse(raw);
+    if (!Number.isFinite(ms)) return "Assam–Meghalaya · Kopili Fault";
+    const istMs = ms + 5.5 * 3_600_000;
+    const d = new Date(istMs);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `Kopili · Synced ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} IST`;
+  }, [liveSeismicity?.fetchedAt, liveData?.timestamp]);
+
   const orbitalBadge =
     metrics.sensorHealth?.nisarLive && metrics.sensorHealth?.sentinelLive
       ? "V6 LIVE"
       : "SGP4";
 
   return (
-    <div className="relative min-h-screen bg-[#030508] text-zinc-100 flex flex-col font-sans selection:bg-[#00F0FF]/20 selection:text-white pb-16">
+    <>
+      <div className="block lg:hidden">
+        <MobileWorkbenchView
+          activeData={liveData}
+          activeOefForecast={activeOefForecast}
+          seismicity={activeSeismicity}
+          isLoadingSeismicity={isLoadingSeismicity}
+          preset={preset}
+          setPreset={setPreset}
+          simSlipMm={simulatedSlip}
+          setSimSlipMm={setSimulatedSlip}
+          lastSyncedText={lastSyncedText}
+          metrics={metrics}
+          oefVerification={liveData?.oefVerification ?? null}
+        />
+      </div>
+
+      <div className="hidden lg:block">
+        <div className="relative min-h-screen bg-[#030508] text-zinc-100 flex flex-col font-sans selection:bg-[#00F0FF]/20 selection:text-white pb-16">
       <Starfield />
       <LandingNavbar />
 
@@ -503,6 +533,8 @@ export default function WorkbenchPage() {
           </Link>
         </footer>
       </main>
-    </div>
+        </div>
+      </div>
+    </>
   );
 }

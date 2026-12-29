@@ -5,6 +5,7 @@ import LandingNavbar from "@/components/landing/LandingNavbar";
 import ScrollGlobe from "@/components/landing/ScrollGlobe";
 import LandingCapabilities from "@/components/landing/LandingCapabilities";
 import Starfield from "@/components/ui/Starfield";
+import MobileHomeView from "@/components/mobile/MobileHomeView";
 
 const tectraSections = [
   {
@@ -82,7 +83,13 @@ const tectraSections = [
 
 export default function Home() {
   return (
-    <div className="relative min-h-screen bg-[#030508] text-[#E2E8F0] selection:bg-[#FF2A36] selection:text-white flex flex-col font-sans overflow-x-hidden">
+    <>
+      <div className="block lg:hidden">
+        <MobileHomeView />
+      </div>
+
+      <div className="hidden lg:block">
+        <div className="relative min-h-screen bg-[#030508] text-[#E2E8F0] selection:bg-[#FF2A36] selection:text-white flex flex-col font-sans overflow-x-hidden">
       {/* 1. Deep Space Starfield Canvas */}
       <Starfield />
 
@@ -109,6 +116,8 @@ export default function Home() {
           </div>
         </div>
       </footer>
-    </div>
+        </div>
+      </div>
+    </>
   );
 }

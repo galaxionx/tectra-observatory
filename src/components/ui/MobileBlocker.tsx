@@ -2,9 +2,16 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { Monitor } from "lucide-react";
 
 export default function MobileBlocker() {
+  const pathname = usePathname();
+
+  if (pathname?.startsWith("/workbench")) {
+    return null;
+  }
+
   return (
     <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-[#030508] p-6 text-center select-none overflow-hidden lg:hidden">
       {/* Ambient background glow */}
