@@ -55,6 +55,12 @@
       { "lat": 26.1, "lon": 92.2, "rate7d": 0.0221, "relativeGain": 2.91 },
       { "lat": 25.8, "lon": 92.3, "rate7d": 0.0175, "relativeGain": 2.30 }
     ],
+    "cityShaking": [
+      { "id": "guwahati", "name": "Guwahati", "lat": 26.1445, "lon": 91.7362, "siteClass": "C/D", "siteLabel": "Brahmaputra Valley Soil", "probMmi3_7d": 7.74, "probMmi4_7d": 1.79, "rateRatio": 0.72, "levelLabel": "Low" },
+      { "id": "shillong", "name": "Shillong", "lat": 25.5788, "lon": 91.8933, "siteClass": "B", "siteLabel": "Plateau Bedrock", "probMmi3_7d": 5.65, "probMmi4_7d": 1.29, "rateRatio": 0.73, "levelLabel": "Low" },
+      { "id": "hojai_kopili", "name": "Hojai / Kopili", "lat": 25.983, "lon": 92.85, "siteClass": "C", "siteLabel": "Kopili Basin Soil", "probMmi3_7d": 7.33, "probMmi4_7d": 1.7, "rateRatio": 0.73, "levelLabel": "Low" },
+      { "id": "tezpur", "name": "Tezpur", "lat": 26.6528, "lon": 92.7926, "siteClass": "D", "siteLabel": "Floodplain Alluvium", "probMmi3_7d": 11.19, "probMmi4_7d": 3.01, "rateRatio": 1.02, "levelLabel": "Low" }
+    ],
     "updatedAtUtc": "2026-12-29T01:30:00.000Z"
   },
   "heatmapUrl": null,

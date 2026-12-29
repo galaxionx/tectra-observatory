@@ -1,5 +1,6 @@
 import gemFaultsData from "@/data/ne_india_gem_faults_compact.json";
 import type {
+  OefCityShaking,
   OefForecast,
   OefHorizonForecast,
   OefSpatialHotspot,
@@ -61,6 +62,32 @@ export const ETAS_V1_2_PARAMS = {
   shallowWeightNorm: 1.30146,
   deepWeightNorm: 0.73561,
 } as const;
+
+// Blind-verified ETAS-i v1.4.1 spatial kernel (dense 9,223-event catalog, S-IGPE +0.6255)
+export const ETAS_V1_4_1_SPATIAL = {
+  dKm: 7.413,
+  gammaSpatial: 0.05,
+  rhoSpatial: 0.6352,
+} as const;
+
+// 4 target Assam-Meghalaya cities with NEHRP site classes (matches TECTRA shaking.py)
+export const TARGET_CITIES: ReadonlyArray<{
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  siteClass: string;
+  siteLabel: string;
+  siteAmpMmi: number;
+}> = [
+  { id: "guwahati", name: "Guwahati", lat: 26.1445, lon: 91.7362, siteClass: "C/D", siteLabel: "Brahmaputra Valley Soil", siteAmpMmi: 0.25 },
+  { id: "shillong", name: "Shillong", lat: 25.5788, lon: 91.8933, siteClass: "B", siteLabel: "Plateau Bedrock", siteAmpMmi: 0.0 },
+  { id: "hojai_kopili", name: "Hojai / Kopili", lat: 25.983, lon: 92.85, siteClass: "C", siteLabel: "Kopili Basin Soil", siteAmpMmi: 0.2 },
+  { id: "tezpur", name: "Tezpur", lat: 26.6528, lon: 92.7926, siteClass: "D", siteLabel: "Floodplain Alluvium", siteAmpMmi: 0.3 },
+];
+
+const MW_BIN_CENTERS = Array.from({ length: 14 }, (_, i) => 3.125 + i * 0.25);
+const MW_BIN_HALF = 0.125;
 
 // 12 calibrated seismogenic receiver nodes matching TECTRA src/tectra/oef/coulomb.py
 export const NE_INDIA_RECEIVER_NODES: ReadonlyArray<{
@@ -611,7 +638,10 @@ function spatialKernel(
   dxKm: number,
   dyKm: number,
   mParent: number,
-  strikeDeg: number | null
+  strikeDeg: number | null,
+  dKm: number = ETAS_V1_2_PARAMS.dKm,
+  gammaSpatial: number = ETAS_V1_2_PARAMS.gammaSpatial,
+  rhoSpatial: number = ETAS_V1_2_PARAMS.rhoSpatial
 ): number {
   const p = ETAS_V1_2_PARAMS;
   let rEll2: number;
@@ -626,13 +656,125 @@ function spatialKernel(
     rEll2 = dxKm * dxKm + dyKm * dyKm;
   }
   const ell =
-    Math.max(p.dKm, 0.2) *
-    Math.pow(10, p.gammaSpatial * Math.max(mParent - p.mc, 0));
+    Math.max(dKm, 0.2) *
+    Math.pow(10, gammaSpatial * Math.max(mParent - p.mc, 0));
   const ell2 = ell * ell;
   return (
-    (p.rhoSpatial / (Math.PI * ell2)) *
-    Math.pow(1 + rEll2 / ell2, -(1 + p.rhoSpatial))
+    (rhoSpatial / (Math.PI * ell2)) *
+    Math.pow(1 + rEll2 / ell2, -(1 + rhoSpatial))
   );
+}
+
+// Abramowitz & Stegun (7.1.26) erf/erfc approximation (max error ~1.5e-7, zero deps)
+function erfcApprox(x: number): number {
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  const t = 1.0 / (1.0 + 0.3275911 * ax);
+  const y =
+    1.0 -
+    (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) *
+      Math.exp(-ax * ax);
+  return 1.0 - sign * y;
+}
+
+/** Allen, Wald & Worden (2012) Rhypo IPE returning median MMI and sigma. */
+export function predictMmiAllen2012(
+  mw: number,
+  rHypoKm: number,
+  siteAmpMmi = 0.0
+): { mmiMed: number; sigmaMmi: number } {
+  const r = Math.max(rHypoKm, 0.1);
+  const rM = Math.max(1.0, -0.209 + 2.042 * Math.exp(mw - 5.0));
+  const rEff = Math.sqrt(r * r + rM * rM);
+  const farTerm = r > 50.0 ? 0.078 * Math.log(r / 50.0) : 0.0;
+  const mmiMed = 2.085 + 1.428 * mw - 1.402 * Math.log(rEff) + farTerm + siteAmpMmi;
+  const sigmaMmi = 0.82 + 0.37 / (1.0 + (r / 22.9) * (r / 22.9));
+  return { mmiMed, sigmaMmi };
+}
+
+function getShakingLevelLabel(probPct: number): string {
+  if (probPct >= 60.0) return "High";
+  if (probPct >= 35.0) return "Elevated";
+  if (probPct >= 15.0) return "Moderate";
+  return "Low";
+}
+
+/** Pure-physics 7-day city MMI III+ / IV+ exceedance integrator matching TECTRA shaking.py. */
+export function computeCityShakingOutlook(
+  gridLats: number[],
+  gridLons: number[],
+  cellRates7d: number[],
+  shallowFrac = 0.8,
+  betaGr: number = ETAS_V1_2_PARAMS.betaGr,
+  baselineGridRates7d?: number[]
+): OefCityShaking[] {
+  const rawW = MW_BIN_CENTERS.map((mc) => {
+    const lo = mc - MW_BIN_HALF;
+    const hi = mc + MW_BIN_HALF;
+    return Math.max(0, Math.exp(-betaGr * (lo - 3.0)) - Math.exp(-betaGr * (hi - 3.0)));
+  });
+  const wSum = Math.max(
+    rawW.reduce((a, b) => a + b, 0),
+    1e-12
+  );
+  const pGr = rawW.map((w) => w / wSum);
+  const fSh = Math.min(1, Math.max(0, shallowFrac));
+  const fDp = 1 - fSh;
+  const invSqrt2 = 1 / Math.SQRT2;
+  const meanRate =
+    cellRates7d.length > 0
+      ? cellRates7d.reduce((a, b) => a + Math.max(0, b), 0) / cellRates7d.length
+      : 0;
+
+  return TARGET_CITIES.map((city) => {
+    let lam3 = 0;
+    let lam4 = 0;
+    let baseLam3 = 0;
+
+    for (let i = 0; i < gridLats.length; i++) {
+      const dEpi = haversineKm(gridLats[i], gridLons[i], city.lat, city.lon);
+      if (dEpi > 250.0) continue;
+      const rc = Math.max(0, cellRates7d[i] ?? 0);
+      const rb = baselineGridRates7d ? Math.max(0, baselineGridRates7d[i] ?? 0) : meanRate;
+
+      const rSh = Math.sqrt(dEpi * dEpi + 225.0);
+      const rDp = Math.sqrt(dEpi * dEpi + 2025.0);
+      let p3 = 0;
+      let p4 = 0;
+      for (let m = 0; m < MW_BIN_CENTERS.length; m++) {
+        const mw = MW_BIN_CENTERS[m];
+        const pm = pGr[m];
+        const sh = predictMmiAllen2012(mw, rSh, city.siteAmpMmi);
+        const dp = predictMmiAllen2012(mw, rDp, city.siteAmpMmi);
+        const shP3 = 0.5 * erfcApprox(((3.0 - sh.mmiMed) / sh.sigmaMmi) * invSqrt2);
+        const dpP3 = 0.5 * erfcApprox(((3.0 - dp.mmiMed) / dp.sigmaMmi) * invSqrt2);
+        const shP4 = 0.5 * erfcApprox(((4.0 - sh.mmiMed) / sh.sigmaMmi) * invSqrt2);
+        const dpP4 = 0.5 * erfcApprox(((4.0 - dp.mmiMed) / dp.sigmaMmi) * invSqrt2);
+        p3 += pm * (fSh * shP3 + fDp * dpP3);
+        p4 += pm * (fSh * shP4 + fDp * dpP4);
+      }
+      lam3 += rc * p3;
+      lam4 += rc * p4;
+      baseLam3 += rb * p3;
+    }
+
+    const probMmi3 = Number(Math.min(99.9, Math.max(0, (1 - Math.exp(-lam3)) * 100)).toFixed(2));
+    const probMmi4 = Number(Math.min(99.9, Math.max(0, (1 - Math.exp(-lam4)) * 100)).toFixed(2));
+    const rateRatio = baseLam3 > 1e-9 ? Number((lam3 / baseLam3).toFixed(2)) : 1.0;
+
+    return {
+      id: city.id,
+      name: city.name,
+      lat: city.lat,
+      lon: city.lon,
+      siteClass: city.siteClass,
+      siteLabel: city.siteLabel,
+      probMmi3_7d: probMmi3,
+      probMmi4_7d: probMmi4,
+      rateRatio,
+      levelLabel: getShakingLevelLabel(probMmi3),
+    };
+  });
 }
 
 function toHorizon(expectedCount: number): OefHorizonForecast {
@@ -687,12 +829,11 @@ export function computeEtasV12Forecast(
   let trig30Mc = 0;
 
   const bgCell7dM3 = ((1.0 - etaEff) * ancM3 * 7.0) / Math.max(1, KOPILI_EVAL_CELLS.length);
-  const hsCellRates = new Float64Array(HOTSPOT_CELL_INDICES.length);
-  hsCellRates.fill(bgCell7dM3);
-  const cellToHs = new Int32Array(KOPILI_EVAL_CELLS.length).fill(-1);
-  for (let h = 0; h < HOTSPOT_CELL_INDICES.length; h++) {
-    cellToHs[HOTSPOT_CELL_INDICES[h]] = h;
-  }
+  const rawV141Grid = new Float64Array(KOPILI_EVAL_CELLS.length);
+  rawV141Grid.fill(bgCell7dM3);
+  const cutoff365Ms = nowMs - 365.0 * 86_400_000;
+  let nSh365 = 0;
+  let nTot365 = 0;
 
   const pastEvents: OefEventInput[] = [];
   const kopiliMags14dAsc: Array<{ t: number; mw: number }> = [];
@@ -708,6 +849,10 @@ export function computeEtasV12Forecast(
     pastEvents.push(ev);
 
     const distKm = haversineKm(ev.lat, ev.lon, KOPILI_CENTER.lat, KOPILI_CENTER.lon);
+    if (ev.timeMs >= cutoff365Ms && distKm <= KOPILI_RADIUS_KM) {
+      nTot365 += 1;
+      if (ev.depthKm <= 35.0) nSh365 += 1;
+    }
     if (ev.timeMs >= cutoff14dMs && distKm <= KOPILI_RADIUS_KM) {
       kopiliMags14dAsc.push({ t: ev.timeMs, mw });
       if (ev.depthKm <= 35.0) shallowCount14d += 1;
@@ -733,11 +878,20 @@ export function computeEtasV12Forecast(
     const hsScale = p7 * KOPILI_CELL_AREA_KM2 * grM3 * compRatioM3;
     for (let ci = 0; ci < KOPILI_EVAL_CELLS.length; ci++) {
       const cell = KOPILI_EVAL_CELLS[ci];
-      const ker = spatialKernel(cell.xKm - ex, cell.yKm - ey, mw, strike);
-      fracSum += ker;
-      const hi = cellToHs[ci];
-      if (hi >= 0 && hsScale > 1e-8) {
-        hsCellRates[hi] += hsScale * ker;
+      // Preserve blind-winning v1.2 spatial fraction for temporal probabilities
+      fracSum += spatialKernel(cell.xKm - ex, cell.yKm - ey, mw, strike);
+      // Accumulate blind-verified v1.4.1 spatial kernel (S-IGPE +0.6255) for hotspots & city shaking
+      if (hsScale > 1e-8) {
+        const ker141 = spatialKernel(
+          cell.xKm - ex,
+          cell.yKm - ey,
+          mw,
+          strike,
+          ETAS_V1_4_1_SPATIAL.dKm,
+          ETAS_V1_4_1_SPATIAL.gammaSpatial,
+          ETAS_V1_4_1_SPATIAL.rhoSpatial
+        );
+        rawV141Grid[ci] += hsScale * ker141;
       }
     }
     const frac = Math.min(1.0, fracSum * KOPILI_CELL_AREA_KM2);
@@ -757,16 +911,41 @@ export function computeEtasV12Forecast(
   const dcfs = computeKopiliDcfsKpa(pastEvents, nowMs, 30.0, 4.2);
   const dcfs12 = computeMultinodeDcfsKpa(pastEvents, nowMs, 60.0, 3.5, 120.0);
 
+  const expM3_24h = (1.0 - etaEff) * ancM3 * 1.0 + trig1Mc * grM3 * compRatioM3;
+  const expM3_7d = (1.0 - etaEff) * ancM3 * 7.0 + trig7Mc * grM3 * compRatioM3;
+  const expM4_7d = (1.0 - etaEff) * ancM4 * 7.0 + trig7Mc * grM4 * compRatioM4;
+  const baseMc30 = p.muScale * p.kopiliBgFraction * 30.0;
+  const expM5_30d = (baseMc30 + trig30Mc) * grM5;
+
+  // Normalize v1.4.1 spatial grid so total sum equals exact ETAS-i v1.2 m3_7d expected count
+  let rawSum = 0;
+  for (let ci = 0; ci < rawV141Grid.length; ci++) rawSum += rawV141Grid[ci];
+  const normScale = rawSum > 1e-9 ? expM3_7d / rawSum : 1.0;
+  const normRates: number[] = new Array(rawV141Grid.length);
+  const cellLats: number[] = new Array(rawV141Grid.length);
+  const cellLons: number[] = new Array(rawV141Grid.length);
+  const baseUniform = (ancM3 * 7.0) / Math.max(1, KOPILI_EVAL_CELLS.length);
+  const baseRates: number[] = new Array(rawV141Grid.length);
+  for (let ci = 0; ci < rawV141Grid.length; ci++) {
+    normRates[ci] = rawV141Grid[ci] * normScale;
+    cellLats[ci] = KOPILI_EVAL_CELLS[ci].lat;
+    cellLons[ci] = KOPILI_EVAL_CELLS[ci].lon;
+    baseRates[ci] = baseUniform;
+  }
+
   let hsMean = 0;
-  for (let h = 0; h < hsCellRates.length; h++) hsMean += hsCellRates[h];
-  hsMean = hsCellRates.length > 0 ? Math.max(hsMean / hsCellRates.length, 1e-9) : 1e-9;
+  for (let h = 0; h < HOTSPOT_CELL_INDICES.length; h++) {
+    hsMean += normRates[HOTSPOT_CELL_INDICES[h]];
+  }
+  hsMean = HOTSPOT_CELL_INDICES.length > 0 ? Math.max(hsMean / HOTSPOT_CELL_INDICES.length, 1e-9) : 1e-9;
 
   const spatialHotspots: OefSpatialHotspot[] = [];
   for (let h = 0; h < HOTSPOT_CELL_INDICES.length; h++) {
-    const rate = hsCellRates[h];
+    const ci = HOTSPOT_CELL_INDICES[h];
+    const rate = normRates[ci];
     const rel = rate / hsMean;
     if (rel >= 1.35) {
-      const cell = KOPILI_EVAL_CELLS[HOTSPOT_CELL_INDICES[h]];
+      const cell = KOPILI_EVAL_CELLS[ci];
       spatialHotspots.push({
         lat: cell.lat,
         lon: cell.lon,
@@ -778,11 +957,15 @@ export function computeEtasV12Forecast(
   spatialHotspots.sort((a, b) => b.rate7d - a.rate7d);
   const topHotspots = spatialHotspots.slice(0, 28);
 
-  const expM3_24h = (1.0 - etaEff) * ancM3 * 1.0 + trig1Mc * grM3 * compRatioM3;
-  const expM3_7d = (1.0 - etaEff) * ancM3 * 7.0 + trig7Mc * grM3 * compRatioM3;
-  const expM4_7d = (1.0 - etaEff) * ancM4 * 7.0 + trig7Mc * grM4 * compRatioM4;
-  const baseMc30 = p.muScale * p.kopiliBgFraction * 30.0;
-  const expM5_30d = (baseMc30 + trig30Mc) * grM5;
+  const shallowFrac365 = nTot365 >= 5 ? nSh365 / nTot365 : 0.8;
+  const cityShaking = computeCityShakingOutlook(
+    cellLats,
+    cellLons,
+    normRates,
+    shallowFrac365,
+    p.betaGr,
+    baseRates
+  );
 
   return {
     modelVersion: "ETAS-i v1.2",
@@ -806,6 +989,7 @@ export function computeEtasV12Forecast(
     trailingM3PerDay: Number(ancM3.toFixed(4)),
     trailingM4PerWeek: Number((ancM4 * 7.0).toFixed(4)),
     spatialHotspots: topHotspots,
+    cityShaking,
     updatedAtUtc: new Date(nowMs).toISOString(),
   };
 }

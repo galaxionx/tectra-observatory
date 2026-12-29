@@ -234,7 +234,7 @@ export default function ShortTermForecastCard({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-white/[0.08]">
           <div
             className="space-y-1"
-            title="Powered by anisotropic ETAS-i v1.2 with 135 active fault segments"
+            title="Temporal outlook: ETAS-i v1.2 · Spatial shaking grid: ETAS-i v1.4.1 with 135 active fault segments (S-IGPE +0.63)"
           >
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-500 uppercase tracking-wider">
               <span>LIVE TREMOR OUTLOOK · UPDATED EVERY 15 MIN</span>

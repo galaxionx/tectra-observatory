@@ -533,7 +533,7 @@ export default function RadarViewport({
           <div className="absolute bottom-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none z-20">
             {hotspotsVisible && plottedHotspots.length > 0 && (
               <div
-                title="ETAS-i v1.2 0.1° clustering map (verified Spatial S-IGPE +0.28)"
+                title="ETAS-i v1.4.1 0.1° clustering map (verified Spatial S-IGPE +0.63)"
                 className="pointer-events-auto px-2 py-0.5 rounded bg-black/75 border border-[#F59E0B]/30 text-[9.5px] font-mono text-zinc-200 tracking-tight"
               >
                 7-DAY ACTIVE ZONES · LIVE

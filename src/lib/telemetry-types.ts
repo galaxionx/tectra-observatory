@@ -43,6 +43,19 @@ export interface OefSpatialHotspot {
   relativeGain: number;
 }
 
+export interface OefCityShaking {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  siteClass: string;
+  siteLabel: string;
+  probMmi3_7d: number;
+  probMmi4_7d: number;
+  rateRatio: number;
+  levelLabel: string;
+}
+
 export interface OefForecast {
   modelVersion: string;
   m3_24h: OefHorizonForecast;
@@ -65,6 +78,7 @@ export interface OefForecast {
   trailingM3PerDay: number;
   trailingM4PerWeek: number;
   spatialHotspots?: OefSpatialHotspot[];
+  cityShaking?: OefCityShaking[];
   updatedAtUtc: string;
 }
 

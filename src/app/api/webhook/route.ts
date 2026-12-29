@@ -133,6 +133,33 @@ function normalizeOefForecast(raw: unknown): OefForecast | undefined {
         .slice(0, 28)
     : undefined;
 
+  const cityShaking = Array.isArray(raw.cityShaking)
+    ? raw.cityShaking
+        .map((c) => {
+          if (!isRecord(c)) return null;
+          const id = toStringOrNull(c.id);
+          const name = toStringOrNull(c.name);
+          const lat = toFiniteNumber(c.lat);
+          const lon = toFiniteNumber(c.lon);
+          const siteClass = toStringOrNull(c.siteClass);
+          const siteLabel = toStringOrNull(c.siteLabel);
+          const probMmi3_7d = toFiniteNumber(c.probMmi3_7d);
+          const probMmi4_7d = toFiniteNumber(c.probMmi4_7d);
+          const rateRatio = toFiniteNumber(c.rateRatio);
+          const levelLabel = toStringOrNull(c.levelLabel);
+          if (
+            !id || !name || lat === undefined || lon === undefined ||
+            !siteClass || !siteLabel || probMmi3_7d === undefined ||
+            probMmi4_7d === undefined || rateRatio === undefined || !levelLabel
+          ) {
+            return null;
+          }
+          return { id, name, lat, lon, siteClass, siteLabel, probMmi3_7d, probMmi4_7d, rateRatio, levelLabel };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .slice(0, 8)
+    : undefined;
+
   return {
     modelVersion: toStringOrNull(raw.modelVersion) ?? "ETAS-i v1.2",
     m3_24h,
@@ -155,6 +182,7 @@ function normalizeOefForecast(raw: unknown): OefForecast | undefined {
     trailingM3PerDay: toFiniteNumber(raw.trailingM3PerDay) ?? 0,
     trailingM4PerWeek: toFiniteNumber(raw.trailingM4PerWeek) ?? 0,
     ...(spatialHotspots && spatialHotspots.length > 0 ? { spatialHotspots } : {}),
+    ...(cityShaking && cityShaking.length > 0 ? { cityShaking } : {}),
     updatedAtUtc: toStringOrNull(raw.updatedAtUtc) ?? new Date().toISOString(),
   };
 }

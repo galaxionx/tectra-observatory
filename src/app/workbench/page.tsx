@@ -10,6 +10,7 @@ import RadarViewport from "@/components/workbench/RadarViewport";
 import PredictionDashboard, { MultiEngineAuditCard } from "@/components/workbench/PredictionDashboard";
 import PlateVelocityCard from "@/components/workbench/PlateVelocityCard";
 import ShortTermForecastCard from "@/components/workbench/ShortTermForecastCard";
+import CityShakingCard from "@/components/workbench/CityShakingCard";
 import RegionalSeismicityCard from "@/components/workbench/RegionalSeismicityCard";
 import CrustalDepthCard from "@/components/workbench/CrustalDepthCard";
 import SatellitePassCard from "@/components/workbench/SatellitePassCard";
@@ -138,6 +139,12 @@ export default function WorkbenchPage() {
         deepCount14d: 16,
         trailingM3PerDay: 0.68,
         trailingM4PerWeek: 0.52,
+        cityShaking: [
+          { id: "guwahati", name: "Guwahati", lat: 26.1445, lon: 91.7362, siteClass: "C/D", siteLabel: "Brahmaputra Valley Soil", probMmi3_7d: 58.4, probMmi4_7d: 26.2, rateRatio: 4.9, levelLabel: "Elevated" },
+          { id: "shillong", name: "Shillong", lat: 25.5788, lon: 91.8933, siteClass: "B", siteLabel: "Plateau Bedrock", probMmi3_7d: 41.2, probMmi4_7d: 14.8, rateRatio: 3.6, levelLabel: "Elevated" },
+          { id: "hojai_kopili", name: "Hojai / Kopili", lat: 25.983, lon: 92.85, siteClass: "C", siteLabel: "Kopili Basin Soil", probMmi3_7d: 61.8, probMmi4_7d: 29.5, rateRatio: 5.3, levelLabel: "High" },
+          { id: "tezpur", name: "Tezpur", lat: 26.6528, lon: 92.7926, siteClass: "D", siteLabel: "Floodplain Alluvium", probMmi3_7d: 82.6, probMmi4_7d: 51.4, rateRatio: 7.4, levelLabel: "High" },
+        ],
         updatedAtUtc: "2021-04-29T02:21:26.000Z",
       };
     }
@@ -161,6 +168,12 @@ export default function WorkbenchPage() {
       deepCount14d: 6,
       trailingM3PerDay: 0.71,
       trailingM4PerWeek: 0.54,
+      cityShaking: [
+        { id: "guwahati", name: "Guwahati", lat: 26.1445, lon: 91.7362, siteClass: "C/D", siteLabel: "Brahmaputra Valley Soil", probMmi3_7d: Math.min(99.9, Number((7.7 * factor).toFixed(1))), probMmi4_7d: Math.min(99.9, Number((1.8 * factor).toFixed(1))), rateRatio: Number((0.72 * factor).toFixed(2)), levelLabel: 7.7 * factor >= 60 ? "High" : 7.7 * factor >= 35 ? "Elevated" : 7.7 * factor >= 15 ? "Moderate" : "Low" },
+        { id: "shillong", name: "Shillong", lat: 25.5788, lon: 91.8933, siteClass: "B", siteLabel: "Plateau Bedrock", probMmi3_7d: Math.min(99.9, Number((5.7 * factor).toFixed(1))), probMmi4_7d: Math.min(99.9, Number((1.3 * factor).toFixed(1))), rateRatio: Number((0.73 * factor).toFixed(2)), levelLabel: 5.7 * factor >= 60 ? "High" : 5.7 * factor >= 35 ? "Elevated" : 5.7 * factor >= 15 ? "Moderate" : "Low" },
+        { id: "hojai_kopili", name: "Hojai / Kopili", lat: 25.983, lon: 92.85, siteClass: "C", siteLabel: "Kopili Basin Soil", probMmi3_7d: Math.min(99.9, Number((7.3 * factor).toFixed(1))), probMmi4_7d: Math.min(99.9, Number((1.7 * factor).toFixed(1))), rateRatio: Number((0.73 * factor).toFixed(2)), levelLabel: 7.3 * factor >= 60 ? "High" : 7.3 * factor >= 35 ? "Elevated" : 7.3 * factor >= 15 ? "Moderate" : "Low" },
+        { id: "tezpur", name: "Tezpur", lat: 26.6528, lon: 92.7926, siteClass: "D", siteLabel: "Floodplain Alluvium", probMmi3_7d: Math.min(99.9, Number((11.2 * factor).toFixed(1))), probMmi4_7d: Math.min(99.9, Number((3.0 * factor).toFixed(1))), rateRatio: Number((1.02 * factor).toFixed(2)), levelLabel: 11.2 * factor >= 60 ? "High" : 11.2 * factor >= 35 ? "Elevated" : 11.2 * factor >= 15 ? "Moderate" : "Low" },
+      ],
       updatedAtUtc: new Date().toISOString(),
     };
   }, [preset, liveSeismicity, liveData, simulatedSlip]);
@@ -415,6 +428,11 @@ export default function WorkbenchPage() {
               oefForecast={activeOefForecast}
               oefVerification={liveData?.oefVerification ?? null}
               scenarioLabel={scenarioLabel}
+            />
+
+            <CityShakingCard
+              cities={activeOefForecast?.cityShaking}
+              preset={preset}
             />
           </div>
         )}
