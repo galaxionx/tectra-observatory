@@ -9,19 +9,32 @@ import Globe from "@/components/ui/globe";
 type InSARStage = "pass1" | "pass2" | "interferogram";
 type GlobeChapter = 0 | 1 | 2 | 3;
 
-interface Pose {
-  left: number;
-  top: number;
+interface ViewportPose {
+  leftPct: number;
+  topPct: number;
   scale: number;
 }
 
-const POSES: Pose[] = [
-  { left: 50, top: 68, scale: 0.86 }, // 0: Hero — dead-center symmetrical Earth disk
-  { left: 50, top: 66, scale: 1.32 }, // 1: Canopy — dead-center horizon kissing toggle
-  { left: 52, top: 64, scale: 1.4 },  // 2: InSAR — tighter close-up on rainbow fringes
-  { left: 72, top: 67, scale: 1.14 }, // 3: Dual AI & GNSS — lower-right diagonal sweep
-  { left: 72, top: 96, scale: 1.0 },  // 4: Exit — drifts down & fades out behind pillars
-];
+// Exact approved M2.4/M2.5 coordinates scaled purely by screen width (wScale = vw / 400)
+function getChapterPoses(vw: number, vh: number): ViewportPose[] {
+  const wScale = Math.min(Math.max(vw / 400, 0.9), 1.075);
+  // Single short-viewport guardrail ONLY when vh < 720 (e.g., Chrome address bar open)
+  const topNudge = vh < 720 ? Math.min(4, (720 - vh) * 0.04) : 0;
+  const nudge = (pct: number) => Math.min(78, pct + topNudge);
+
+  return [
+    // 0: Opening Hero — bold centered full Earth matching approved M2.4/M2.5 screen
+    { leftPct: 50, topPct: nudge(68), scale: 0.86 * wScale },
+    // 1: Canopy — full-width horizon right beneath Optical | NISAR pill
+    { leftPct: 50, topPct: nudge(74), scale: 1.24 * wScale },
+    // 2: InSAR — huge close-up with big rainbow ripples beneath 1/2/3 pill
+    { leftPct: 64, topPct: nudge(70), scale: 1.18 * wScale },
+    // 3: Dual AI & GNSS — dramatic right-offset arc with Kopili ring below CTA
+    { leftPct: 68, topPct: nudge(74), scale: 1.12 * wScale },
+    // 4: Exit — drifts down & fades out cleanly behind Chapter 5 pillars
+    { leftPct: 68, topPct: 96, scale: 1.0 * wScale },
+  ];
+}
 
 function smoothstep(t: number): number {
   const x = Math.max(0, Math.min(1, t));
@@ -32,7 +45,10 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-const INSAR_CAPTIONS: Record<InSARStage, { lead: string; leadColor: string; text: string }> = {
+const INSAR_CAPTIONS: Record<
+  InSARStage,
+  { lead: string; leadColor: string; text: string }
+> = {
   pass1: {
     lead: "Initial Baseline:",
     leadColor: "text-[#00F0FF]",
@@ -94,65 +110,87 @@ export default function MobileHomeView() {
   const globeWrapRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const globeChaptersRef = useRef<HTMLDivElement>(null);
-  const sectionRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
+  const sectionRefs = useRef<Array<HTMLElement | null>>([
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+  const sizeRef = useRef<{ vw: number; vh: number }>({ vw: 390, vh: 844 });
   const rafRef = useRef<number | null>(null);
   const chapterRef = useRef<GlobeChapter>(0);
 
+  const measureViewport = useCallback((force = false) => {
+    const rawW = window.innerWidth;
+    const rawH = window.innerHeight;
+    const prev = sizeRef.current;
+
+    // Only update height on real width changes or large jumps to avoid Chrome URL-bar jitter
+    if (
+      force ||
+      Math.abs(rawW - prev.vw) > 2 ||
+      Math.abs(rawH - prev.vh) > 120
+    ) {
+      sizeRef.current = { vw: Math.max(320, rawW), vh: Math.max(560, rawH) };
+    }
+  }, []);
+
   const updateScroll = useCallback(() => {
-    const vh = window.innerHeight || 1;
+    const { vw, vh } = sizeRef.current;
+    const poses = getChapterPoses(vw, vh);
+    const liveVh = window.innerHeight || vh;
     const scrollY = window.scrollY || window.pageYOffset || 0;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - liveVh);
     const progress = Math.max(0, Math.min(1, scrollY / maxScroll));
 
     if (progressBarRef.current) {
       progressBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
     }
 
-    const centers = sectionRefs.current.map((el, i) => {
-      if (!el) return i * vh;
-      const r = el.getBoundingClientRect();
-      return r.top + r.height * 0.42;
+    const wrapOffset = globeChaptersRef.current?.offsetTop ?? 0;
+    const tops = sectionRefs.current.map((el, i) => {
+      if (!el) return i * liveVh;
+      return i < 4 ? wrapOffset + el.offsetTop : el.offsetTop;
     });
 
-    // Anchor relative to upper-middle viewport for tight text-to-Earth rhythm
-    const anchor = vh * 0.42;
-    let pose: Pose = POSES[0];
+    let pose: ViewportPose = poses[0];
     let nextChapter: GlobeChapter = 0;
 
-    if (centers[0] >= anchor) {
-      pose = POSES[0];
+    if (scrollY <= tops[0]) {
+      pose = poses[0];
       nextChapter = 0;
-    } else if (centers[4] <= anchor) {
-      pose = POSES[4];
+    } else if (scrollY >= tops[4]) {
+      pose = poses[4];
       nextChapter = 3;
     } else {
       for (let i = 0; i < 4; i++) {
-        if (centers[i] <= anchor && centers[i + 1] >= anchor) {
-          const span = Math.max(1, centers[i + 1] - centers[i]);
-          const t = smoothstep((anchor - centers[i]) / span);
+        if (scrollY >= tops[i] && scrollY <= tops[i + 1]) {
+          const span = Math.max(1, tops[i + 1] - tops[i]);
+          const t = smoothstep((scrollY - tops[i]) / span);
           pose = {
-            left: lerp(POSES[i].left, POSES[i + 1].left, t),
-            top: lerp(POSES[i].top, POSES[i + 1].top, t),
-            scale: lerp(POSES[i].scale, POSES[i + 1].scale, t),
+            leftPct: lerp(poses[i].leftPct, poses[i + 1].leftPct, t),
+            topPct: lerp(poses[i].topPct, poses[i + 1].topPct, t),
+            scale: lerp(poses[i].scale, poses[i + 1].scale, t),
           };
-          const rawIdx = Math.round(i + t);
-          nextChapter = Math.min(3, Math.max(0, rawIdx)) as GlobeChapter;
+          nextChapter = Math.min(3, Math.max(0, Math.round(i + t))) as GlobeChapter;
           break;
         }
       }
     }
 
+    // Fade cleanly to 0 before Chapter 5 header enters the upper viewport
+    const fadeStart = tops[3] + liveVh * 0.15;
+    const fadeEnd = tops[4] - liveVh * 0.12;
     let opacity = 1;
-    if (globeChaptersRef.current) {
-      const bottom = globeChaptersRef.current.getBoundingClientRect().bottom;
-      const fadeZone = vh * 0.72;
-      opacity = Math.max(0, Math.min(1, bottom / fadeZone));
+    if (scrollY > fadeStart) {
+      opacity = 1 - Math.max(0, Math.min(1, (scrollY - fadeStart) / Math.max(1, fadeEnd - fadeStart)));
     }
 
     if (globeWrapRef.current) {
-      globeWrapRef.current.style.left = `${pose.left.toFixed(2)}%`;
-      globeWrapRef.current.style.top = `${pose.top.toFixed(2)}svh`;
-      globeWrapRef.current.style.transform = `translate3d(-50%, -50%, 0) scale(${pose.scale.toFixed(3)})`;
+      globeWrapRef.current.style.left = `${pose.leftPct.toFixed(2)}%`;
+      globeWrapRef.current.style.top = `${pose.topPct.toFixed(2)}svh`;
+      globeWrapRef.current.style.transform = `translate3d(-50%, -50%, 0) scale(${pose.scale.toFixed(4)})`;
       globeWrapRef.current.style.opacity = opacity.toFixed(3);
       globeWrapRef.current.style.visibility = opacity <= 0.02 ? "hidden" : "visible";
     }
@@ -164,26 +202,34 @@ export default function MobileHomeView() {
   }, []);
 
   useEffect(() => {
+    measureViewport(true);
+    updateScroll();
+
     let ticking = false;
-    const onScroll = () => {
+    const scheduleUpdate = (remeasure: boolean) => {
       if (ticking) return;
       ticking = true;
       rafRef.current = requestAnimationFrame(() => {
+        if (remeasure) measureViewport(false);
         updateScroll();
         ticking = false;
       });
     };
 
-    updateScroll();
+    const onScroll = () => scheduleUpdate(false);
+    const onResize = () => scheduleUpdate(true);
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    window.visualViewport?.addEventListener("resize", onResize);
 
     return () => {
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [updateScroll]);
+  }, [measureViewport, updateScroll]);
 
   const isRadarActive = activeChapter === 1 && canopyMode === "radar";
   const isLocked = activeChapter === 2 || activeChapter === 3 || isRadarActive;
@@ -203,7 +249,7 @@ export default function MobileHomeView() {
         />
       </div>
 
-      {/* Fixed Full-Bleed Continuous Scroll-Choreographed Background Stage */}
+      {/* Fixed Full-Bleed Viewport-Normalized Background Stage */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <Starfield />
 
@@ -227,14 +273,14 @@ export default function MobileHomeView() {
       </div>
 
       {/* Minimal Floating Top Header */}
-      <header className="relative z-20 flex items-center justify-between px-5 pt-4">
+      <header className="absolute top-0 inset-x-0 z-20 max-w-[460px] mx-auto flex items-center justify-between px-4 pt-3.5">
         <img
           src="/tectra-horizontal-dark.png"
           alt="TECTRA"
-          className="h-6 w-auto object-contain shrink-0 pointer-events-none"
+          className="h-[1.625rem] w-auto object-contain shrink-0 pointer-events-none"
         />
 
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-zinc-400 tracking-wider">
+        <span className="inline-flex items-center gap-1.5 text-[0.625rem] font-mono text-zinc-400 tracking-wider">
           <span
             aria-hidden="true"
             className="w-1.5 h-1.5 rounded-full bg-[#00F0FF] animate-pulse"
@@ -243,23 +289,23 @@ export default function MobileHomeView() {
         </span>
       </header>
 
-      {/* Chapters 1–4 Wrapper (Controls Globe Exit Fade Into Chapter 5) */}
-      <div ref={globeChaptersRef} className="relative z-10">
-        {/* Chapter 1 — Hero */}
+      {/* Chapters 1–4 Wrapper (Strict 100dvh Per Chapter — Zero Bleed) */}
+      <div ref={globeChaptersRef} className="relative z-10 max-w-[460px] mx-auto">
+        {/* Chapter 1 — Opening Hero */}
         <section
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="min-h-[86svh] px-5 pt-14 sm:pt-16 flex flex-col items-center text-center justify-start"
+          className="min-h-[100dvh] px-5 pt-[calc(3rem+3.5rem)] pb-28 flex flex-col items-center text-center justify-start"
         >
-          <h1 className="text-[25px] sm:text-[29px] whitespace-nowrap font-semibold tracking-tight leading-tight text-white">
+          <h1 className="text-[1.6875rem] whitespace-nowrap font-semibold tracking-tight leading-tight text-white">
             Seeing through the <span className="text-[#FF2A36]">crust.</span>
           </h1>
-          <p className="text-[24px] sm:text-[28px] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
+          <p className="text-[1.5625rem] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
             Dancing with the SARs.
           </p>
 
-          <p className="text-[13px] text-zinc-400 leading-relaxed mt-3 max-w-[310px] mx-auto font-light">
+          <p className="text-[0.8125rem] text-zinc-400 leading-relaxed mt-3 max-w-[19.5rem] mx-auto font-light">
             Translating NASA–ISRO NISAR L-band microwave phase into millimeter-scale fault monitoring and 7-day city shaking odds.
           </p>
 
@@ -286,23 +332,23 @@ export default function MobileHomeView() {
           ref={(el) => {
             sectionRefs.current[1] = el;
           }}
-          className="min-h-[86svh] px-5 pt-20 flex flex-col items-center text-center justify-start"
+          className="min-h-[100dvh] px-5 pt-[clamp(2rem,5.5svh,3.75rem)] pb-28 flex flex-col items-center text-center justify-start"
         >
-          <h2 className="text-[28px] font-semibold tracking-tight leading-tight text-white">
+          <h2 className="text-[1.75rem] font-semibold tracking-tight leading-tight text-white">
             Piercing the
           </h2>
-          <p className="text-[27px] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
+          <p className="text-[1.6875rem] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
             Subtropical Jungle
           </p>
 
-          <p className="text-[12.5px] text-zinc-300/90 max-w-[320px] mt-2.5 leading-relaxed font-light">
+          <p className="text-[0.78125rem] text-zinc-300/90 max-w-[20rem] mt-2.5 leading-relaxed font-light">
             Optical cameras stop at wet foliage and monsoon clouds. NISAR&apos;s 24.0 cm L-band microwaves slice straight through Meghalaya canopy to bedrock.
           </p>
 
           <div
             role="tablist"
             aria-label="3D Earth spectrum mode"
-            className="mt-4 inline-flex items-center rounded-full border border-white/15 bg-zinc-950/75 backdrop-blur-xl p-1 text-[11px] font-mono"
+            className="mt-[clamp(0.85rem,2svh,1.25rem)] inline-flex items-center rounded-full border border-white/15 bg-zinc-950/75 backdrop-blur-xl p-1 text-[0.6875rem] font-mono"
           >
             <button
               type="button"
@@ -344,23 +390,23 @@ export default function MobileHomeView() {
           ref={(el) => {
             sectionRefs.current[2] = el;
           }}
-          className="min-h-[90svh] px-5 pt-14 flex flex-col justify-start"
+          className="min-h-[100dvh] px-5 pt-[clamp(2rem,5.5svh,3.5rem)] pb-28 flex flex-col justify-start"
         >
-          <h2 className="text-[28px] font-semibold tracking-tight leading-tight text-white">
+          <h2 className="text-[1.75rem] font-semibold tracking-tight leading-tight text-white">
             Millimeter Fault
           </h2>
-          <p className="text-[26px] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
+          <p className="text-[1.625rem] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
             Deformation Tracking
           </p>
 
-          <p className="text-[12.5px] text-zinc-300/90 mt-2.5 max-w-[330px] leading-relaxed font-light">
+          <p className="text-[0.78125rem] text-zinc-300/90 mt-2 max-w-[20.625rem] leading-relaxed font-light">
             Comparing repeat passes turns fractions of a radar wavelength into continuous strain gradients across the Kopili Fault Zone.
           </p>
 
           <div
             role="tablist"
             aria-label="InSAR comparison stage"
-            className="mt-4 inline-flex self-start items-center rounded-full border border-white/15 bg-zinc-950/80 backdrop-blur-xl p-1 text-[10px] font-mono gap-0.5"
+            className="mt-3.5 inline-flex self-start items-center rounded-full border border-white/15 bg-zinc-950/80 backdrop-blur-xl p-1 text-[0.625rem] font-mono gap-0.5"
           >
             <button
               type="button"
@@ -421,7 +467,7 @@ export default function MobileHomeView() {
             </button>
           </div>
 
-          <p className="text-[11.5px] text-zinc-200 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)] mt-2.5 max-w-[320px] leading-snug font-light">
+          <p className="text-[0.71875rem] text-zinc-200 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)] mt-2.5 max-w-[20rem] leading-snug font-light">
             <span className={`font-medium ${activeCaption.leadColor}`}>
               {activeCaption.lead}
             </span>{" "}
@@ -434,16 +480,16 @@ export default function MobileHomeView() {
           ref={(el) => {
             sectionRefs.current[3] = el;
           }}
-          className="min-h-[84svh] px-5 pt-20 flex flex-col items-center text-center justify-start"
+          className="min-h-[100dvh] px-5 pt-[clamp(2.25rem,6svh,4rem)] pb-28 flex flex-col items-center text-center justify-start"
         >
-          <h2 className="text-[28px] font-semibold tracking-tight leading-tight text-white">
+          <h2 className="text-[1.75rem] font-semibold tracking-tight leading-tight text-white">
             Dual AI &amp; GNSS
           </h2>
-          <p className="text-[26px] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
+          <p className="text-[1.625rem] font-light italic tracking-tight leading-tight text-zinc-200 mt-0.5">
             Pre-Seismic Intelligence
           </p>
 
-          <p className="text-[12.5px] text-zinc-300/90 max-w-[320px] mt-3 leading-relaxed font-light">
+          <p className="text-[0.78125rem] text-zinc-300/90 max-w-[20rem] mt-3 leading-relaxed font-light">
             TECTRA V6, Sentinel-1C/D V4, Continuous-Time BiGRU v4, and Meta-Learner v2 fuse 16 GNSS stations with live NCS-India · EMSC · USGS micro-seismicity.
           </p>
 
@@ -462,19 +508,19 @@ export default function MobileHomeView() {
         ref={(el) => {
           sectionRefs.current[4] = el;
         }}
-        className="relative z-10 px-4 pt-14 pb-36 space-y-4 border-t border-white/[0.06]"
+        className="relative z-10 max-w-[460px] mx-auto px-4 pt-12 pb-32 space-y-4 border-t border-white/[0.06]"
       >
         <div className="text-center space-y-2.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-zinc-950/80 text-[10.5px] font-mono text-zinc-400">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-zinc-950/80 text-[0.65625rem] font-mono text-zinc-400">
             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#00F0FF]" />
             <span>Core Technological Pillars</span>
           </div>
-          <h2 className="text-[24px] font-semibold text-white text-center leading-tight tracking-tight">
+          <h2 className="text-[1.5rem] font-semibold text-white text-center leading-tight tracking-tight">
             Engineered for
             <br />
             Deep Crustal Vision
           </h2>
-          <p className="text-xs text-zinc-400 font-light leading-relaxed max-w-[320px] mx-auto">
+          <p className="text-xs text-zinc-400 font-light leading-relaxed max-w-[20rem] mx-auto">
             Combining orbital L-band microwave physics, interferometric strain analysis, and deep-learning dislocation models.
           </p>
         </div>
@@ -504,7 +550,7 @@ export default function MobileHomeView() {
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div
-                      className="text-[9.5px] font-mono uppercase tracking-wider"
+                      className="text-[0.59375rem] font-mono uppercase tracking-wider"
                       style={{ color: pillar.accent }}
                     >
                       {pillar.eyebrow.includes("λ") ? (
@@ -525,7 +571,7 @@ export default function MobileHomeView() {
                   </div>
                 </div>
 
-                <div className="relative border-t border-white/[0.07] pt-2.5 flex items-center justify-between text-[11px] font-mono">
+                <div className="relative border-t border-white/[0.07] pt-2.5 flex items-center justify-between text-[0.6875rem] font-mono">
                   <span className="text-zinc-500">{pillar.metricLabel}</span>
                   <span className={`font-semibold ${pillar.metricColor}`}>
                     {pillar.metricValue}

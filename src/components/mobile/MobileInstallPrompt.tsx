@@ -112,9 +112,9 @@ export default function MobileInstallPrompt() {
             <div className="text-xs font-semibold text-white leading-tight truncate">
               Add TECTRA as an App
             </div>
-            <div className="text-[10.5px] text-zinc-400 leading-tight mt-0.5 truncate">
+            <div className="text-[0.65625rem] text-zinc-400 leading-tight mt-0.5">
               {deferredPrompt
-                ? "Instant full-screen access from home screen"
+                ? "Full-screen access from your home screen"
                 : fallbackSubtitle}
             </div>
           </div>
@@ -125,7 +125,7 @@ export default function MobileInstallPrompt() {
             <button
               type="button"
               onClick={handleInstall}
-              className="rounded-full bg-white text-zinc-950 px-3 py-1 text-[11px] font-semibold active:bg-zinc-200 transition-colors whitespace-nowrap"
+              className="rounded-full bg-white text-zinc-950 px-3 py-1 text-[0.6875rem] font-semibold active:bg-zinc-200 transition-colors whitespace-nowrap"
             >
               Install
             </button>
@@ -133,7 +133,7 @@ export default function MobileInstallPrompt() {
             <button
               type="button"
               onClick={() => setShowHow((v) => !v)}
-              className="rounded-full border border-white/15 bg-white/[0.06] text-zinc-200 px-2.5 py-1 text-[10.5px] font-mono active:bg-white/[0.12] transition-colors whitespace-nowrap"
+              className="rounded-full border border-white/15 bg-white/[0.06] text-zinc-200 px-2.5 py-1 text-[0.65625rem] font-mono active:bg-white/[0.12] transition-colors whitespace-nowrap"
             >
               How
             </button>
@@ -150,7 +150,7 @@ export default function MobileInstallPrompt() {
       </div>
 
       {!deferredPrompt && showHow && (
-        <div className="text-[10.5px] font-mono text-zinc-300 pt-2 border-t border-white/[0.07] leading-snug">
+        <div className="text-[0.65625rem] font-mono text-zinc-300 pt-2 border-t border-white/[0.07] leading-snug">
           {isIos
             ? "In Safari, tap the Share square at the bottom, then choose Add to Home Screen."
             : "In Chrome, open the top-right ⋮ menu and select Install app or Add to Home screen."}

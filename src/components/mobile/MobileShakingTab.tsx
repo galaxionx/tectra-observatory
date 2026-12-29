@@ -180,7 +180,7 @@ export default function MobileShakingTab({
             role="tab"
             aria-selected={intensityMode === "light"}
             onClick={() => setIntensityMode("light")}
-            className={`py-2 px-2 rounded-lg text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+            className={`py-2 px-2 rounded-lg text-[0.71875rem] font-medium transition-colors whitespace-nowrap ${
               intensityMode === "light"
                 ? "bg-white/[0.11] text-white border border-white/15"
                 : "text-zinc-400 border border-transparent"
@@ -193,7 +193,7 @@ export default function MobileShakingTab({
             role="tab"
             aria-selected={intensityMode === "strong"}
             onClick={() => setIntensityMode("strong")}
-            className={`py-2 px-2 rounded-lg text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+            className={`py-2 px-2 rounded-lg text-[0.71875rem] font-medium transition-colors whitespace-nowrap ${
               intensityMode === "strong"
                 ? "bg-white/[0.11] text-white border border-white/15"
                 : "text-zinc-400 border border-transparent"
@@ -241,7 +241,7 @@ export default function MobileShakingTab({
                     {city.name}
                   </span>
                 </div>
-                <div className="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">
+                <div className="text-[0.625rem] font-mono text-zinc-500 mt-0.5 truncate">
                   {getSoilShort(city.siteClass)}
                 </div>
 
@@ -253,7 +253,7 @@ export default function MobileShakingTab({
                     {prob.toFixed(1)}%
                   </span>
                   <span
-                    className="px-1.5 py-0.5 rounded border text-[9.5px] font-mono font-semibold whitespace-nowrap leading-none"
+                    className="px-1.5 py-0.5 rounded border text-[0.59375rem] font-mono font-semibold whitespace-nowrap leading-none"
                     style={{
                       color: level.color,
                       backgroundColor: level.bg,
@@ -283,7 +283,7 @@ export default function MobileShakingTab({
                 </div>
 
                 <div
-                  className={`mt-2 text-[10px] font-mono ${
+                  className={`mt-2 text-[0.625rem] font-mono ${
                     city.rateRatio >= 3.0
                       ? "text-[#FF2A36]"
                       : city.rateRatio >= 1.5
@@ -303,12 +303,10 @@ export default function MobileShakingTab({
       <section className="rounded-2xl border border-white/10 bg-[#06090f]/90 backdrop-blur-md p-4 space-y-4">
         {/* Top Row: Clipped 96x52 Wave + City Sensory Impact */}
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="relative w-[96px] h-[52px] shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-black/50">
+          <div className="relative w-[6rem] h-[3.25rem] shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-black/50">
             <svg
-              width="96"
-              height="52"
               viewBox="0 0 96 52"
-              className="block w-[96px] h-[52px] overflow-hidden"
+              className="block w-full h-full overflow-hidden"
               aria-hidden="true"
             >
               <defs>
@@ -348,7 +346,7 @@ export default function MobileShakingTab({
           </div>
 
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+            <div className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
               {resolvedCity.name.toUpperCase()} ·{" "}
               {intensityMode === "light" ? "LIGHT INDOOR SWAY" : "RATTLING WINDOWS"}
             </div>
@@ -360,12 +358,12 @@ export default function MobileShakingTab({
 
         {/* Middle: Local Ground Amplification */}
         <div className="border-y border-white/[0.08] py-3 space-y-1">
-          <div className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+          <div className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
             LOCAL GROUND AMPLIFICATION
           </div>
           <div className="text-sm font-medium text-white leading-snug">
             {resolvedCity.siteLabel}{" "}
-            <span className="text-[10px] font-mono text-zinc-500 font-normal whitespace-nowrap">
+            <span className="text-[0.625rem] font-mono text-zinc-500 font-normal whitespace-nowrap">
               · Class {resolvedCity.siteClass}
             </span>
           </div>
@@ -402,7 +400,7 @@ export default function MobileShakingTab({
           <button
             type="button"
             onClick={() => setShowMethod((v) => !v)}
-            className="w-full flex items-center justify-between pt-2 border-t border-white/[0.06] text-[11px] font-mono text-zinc-400 active:text-white"
+            className="w-full flex items-center justify-between pt-2 border-t border-white/[0.06] text-[0.6875rem] font-mono text-zinc-400 active:text-white"
           >
             <span>Physics Method</span>
             {showMethod ? (
@@ -413,7 +411,7 @@ export default function MobileShakingTab({
           </button>
 
           {showMethod && (
-            <div className="rounded-xl border border-white/[0.07] bg-black/40 p-3 text-[11px] font-mono text-zinc-400 leading-relaxed">
+            <div className="rounded-xl border border-white/[0.07] bg-black/40 p-3 text-[0.6875rem] font-mono text-zinc-400 leading-relaxed">
               MMI III+ (Light Indoor Sway) · MMI IV+ (Rattling Windows) · Allen 2012 · Worden 2012 · ETAS-i v1.4.1 S-IGPE +0.63 · NEHRP site classes (B / C / C-D / D)
             </div>
           )}

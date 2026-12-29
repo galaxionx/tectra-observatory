@@ -99,16 +99,16 @@ export default function MobileCapabilitiesView() {
     <div className="relative min-h-screen bg-[#030508] text-zinc-100 pb-32 overflow-x-hidden">
       <Starfield />
 
-      <div className="relative z-10">
+      <div className="relative z-10 max-w-[460px] mx-auto space-y-3">
         {/* Clean Header */}
-        <header className="px-4 pt-5 pb-2">
-          <div className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+        <header className="px-4 pt-4">
+          <div className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
             SYSTEM ARCHITECTURE &amp; CAPABILITIES
           </div>
-          <h1 className="text-2xl font-semibold text-white leading-snug tracking-tight mt-1">
+          <h1 className="text-[1.5rem] font-semibold text-white leading-snug tracking-tight mt-1">
             Translating petabytes of radar phase into tectonic foresight.
           </h1>
-          <p className="text-xs text-zinc-400 font-light mt-2 leading-relaxed">
+          <p className="text-xs text-zinc-400 font-light mt-1.5 leading-relaxed">
             Swipe through the six satellite radar, physics, and AI layers behind TECTRA.
           </p>
         </header>
@@ -117,7 +117,7 @@ export default function MobileCapabilitiesView() {
         <MobileCoverflowCarousel slides={MOBILE_CAPABILITY_SLIDES} />
 
         {/* Bottom CTA */}
-        <div className="px-4 mt-5">
+        <div className="px-4 pt-1">
           <Link
             href="/workbench"
             className="w-full bg-white text-zinc-950 font-medium rounded-xl py-3 text-sm text-center block active:bg-zinc-200 transition-colors"

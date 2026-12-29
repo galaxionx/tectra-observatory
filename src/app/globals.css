@@ -1,6 +1,17 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  @media (max-width: 1023px) {
+    html {
+      font-size: clamp(14.4px, 4vw, 17.2px);
+    }
+  }
+
   :root {
     --bg-obsidian: #070a0f;
     --surface-slate: #0b0f17;
@@ -44,7 +55,7 @@
 }
 
 body {
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Custom Tailwind Utility Classes */
@@ -60,9 +71,9 @@ body {
   font-family: var(--font-jetbrains-mono), monospace !important;
 }
 
-/* Tailwind v4 theme mapping (if using @import "tailwindcss") */
-@theme {
-  --font-display: var(--font-space-grotesk);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jetbrains-mono);
+/* Tailwind v4 theme mapping */
+@theme inline {
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-sans: var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
 }

@@ -559,7 +559,7 @@ export default function MobileRadarTab({
               key={city.name}
               type="button"
               onClick={() => setSelectedItem({ kind: "city", data: city })}
-              className="absolute z-20 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/80 border border-white/25 text-[9.5px] font-mono text-white whitespace-nowrap"
+              className="absolute z-20 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/80 border border-white/25 text-[0.59375rem] font-mono text-white whitespace-nowrap"
               style={{ left: `${city.x}%`, top: `${city.y}%` }}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#00F0FF]" />
@@ -568,10 +568,10 @@ export default function MobileRadarTab({
           ))}
 
           {/* Corner Spectrum Pills */}
-          <div className="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[9px] font-mono text-zinc-200 pointer-events-none">
+          <div className="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[0.5625rem] font-mono text-zinc-200 pointer-events-none">
             OPTICAL
           </div>
-          <div className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded bg-black/80 border border-[#00F0FF]/35 text-[9px] font-mono text-[#00F0FF] pointer-events-none">
+          <div className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded bg-black/80 border border-[#00F0FF]/35 text-[0.5625rem] font-mono text-[#00F0FF] pointer-events-none">
             NISAR L-BAND
           </div>
 
@@ -589,10 +589,10 @@ export default function MobileRadarTab({
 
         {/* Compact Ground-Shift Scale Bar */}
         <div className="flex items-center gap-2.5 pt-0.5">
-          <span className="text-[9.5px] font-mono text-zinc-500 uppercase tracking-wider whitespace-nowrap shrink-0">
+          <span className="text-[0.59375rem] font-mono text-zinc-500 uppercase tracking-wider whitespace-nowrap shrink-0">
             GROUND SHIFT
           </span>
-          <span className="text-[9.5px] font-mono text-zinc-400 whitespace-nowrap shrink-0">
+          <span className="text-[0.59375rem] font-mono text-zinc-400 whitespace-nowrap shrink-0">
             0 mm
           </span>
           <div
@@ -603,10 +603,10 @@ export default function MobileRadarTab({
                 "linear-gradient(90deg, #00F0FF 0%, #F59E0B 50%, #FF2A36 100%)",
             }}
           />
-          <span className="text-[9.5px] font-mono text-zinc-400 whitespace-nowrap shrink-0">
+          <span className="text-[0.59375rem] font-mono text-zinc-400 whitespace-nowrap shrink-0">
             +15
           </span>
-          <span className="text-[9.5px] font-mono text-zinc-400 whitespace-nowrap shrink-0">
+          <span className="text-[0.59375rem] font-mono text-zinc-400 whitespace-nowrap shrink-0">
             +30 mm
           </span>
         </div>
@@ -616,7 +616,7 @@ export default function MobileRadarTab({
           <button
             type="button"
             onClick={() => setQuakesVisible((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg border text-[10.5px] font-mono transition-colors ${
+            className={`px-3 py-1.5 rounded-lg border text-[0.65625rem] font-mono transition-colors ${
               quakesVisible
                 ? "bg-[#00F0FF]/10 border-[#00F0FF]/35 text-[#00F0FF]"
                 : "bg-white/[0.03] border-white/10 text-zinc-400"
@@ -632,7 +632,7 @@ export default function MobileRadarTab({
                 return !v;
               })
             }
-            className={`px-3 py-1.5 rounded-lg border text-[10.5px] font-mono transition-colors ${
+            className={`px-3 py-1.5 rounded-lg border text-[0.65625rem] font-mono transition-colors ${
               zonesVisible
                 ? "bg-[#F59E0B]/10 border-[#F59E0B]/35 text-[#F59E0B]"
                 : "bg-white/[0.03] border-white/10 text-zinc-400"
@@ -649,14 +649,14 @@ export default function MobileRadarTab({
               <div className="min-w-0">
                 <div className="text-xs font-medium text-white">
                   {selectedItem.data.name}{" "}
-                  <span className="text-[10px] font-mono text-zinc-400 font-normal">
+                  <span className="text-[0.625rem] font-mono text-zinc-400 font-normal">
                     · {selectedItem.data.role}
                   </span>
                 </div>
-                <div className="text-[10.5px] font-mono text-[#00F0FF] mt-0.5">
+                <div className="text-[0.65625rem] font-mono text-[#00F0FF] mt-0.5">
                   {selectedItem.data.status}
                 </div>
-                <p className="text-[11.5px] text-zinc-400 font-light mt-1 leading-snug">
+                <p className="text-[0.71875rem] text-zinc-400 font-light mt-1 leading-snug">
                   {selectedItem.data.details}
                 </p>
               </div>
@@ -666,7 +666,7 @@ export default function MobileRadarTab({
                 <div className="text-xs font-mono font-semibold text-white">
                   M{selectedItem.data.mag.toFixed(1)} · {selectedItem.data.place}
                 </div>
-                <div className="text-[10.5px] font-mono text-zinc-400 mt-0.5">
+                <div className="text-[0.65625rem] font-mono text-zinc-400 mt-0.5">
                   Depth {selectedItem.data.depthKm.toFixed(1)} km · {selectedItem.data.source}
                 </div>
               </div>
@@ -676,7 +676,7 @@ export default function MobileRadarTab({
                 <div className="text-xs font-mono font-semibold text-[#F59E0B]">
                   Higher Quake Activity · {selectedItem.data.relativeGain.toFixed(1)}× background
                 </div>
-                <div className="text-[10.5px] font-mono text-zinc-400 mt-0.5">
+                <div className="text-[0.65625rem] font-mono text-zinc-400 mt-0.5">
                   {selectedItem.data.lat.toFixed(2)}°N, {selectedItem.data.lon.toFixed(2)}°E · ETAS-i v1.4.1
                 </div>
               </div>
@@ -684,7 +684,7 @@ export default function MobileRadarTab({
             <button
               type="button"
               onClick={() => setSelectedItem(null)}
-              className="shrink-0 text-[10px] font-mono text-zinc-400 px-1.5 py-0.5 rounded border border-white/10"
+              className="shrink-0 text-[0.625rem] font-mono text-zinc-400 px-1.5 py-0.5 rounded border border-white/10"
             >
               Close
             </button>
@@ -698,7 +698,7 @@ export default function MobileRadarTab({
           <h3 className="text-sm font-medium text-white">
             Continental Drift &amp; Next Passes
           </h3>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#00F0FF]/30 bg-[#00F0FF]/10 text-[10px] font-mono text-[#00F0FF] whitespace-nowrap shrink-0">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#00F0FF]/30 bg-[#00F0FF]/10 text-[0.625rem] font-mono text-[#00F0FF] whitespace-nowrap shrink-0">
             <ArrowUpRight className="w-3 h-3" />
             <span>NE DRIFT</span>
           </span>
@@ -713,7 +713,7 @@ export default function MobileRadarTab({
                 setStationCode(st.code);
                 setAccumMicrons(0);
               }}
-              className={`py-1.5 rounded-lg border text-[10.5px] font-mono font-medium transition-colors ${
+              className={`py-1.5 rounded-lg border text-[0.65625rem] font-mono font-medium transition-colors ${
                 st.code === selectedStation.code
                   ? "bg-white/[0.10] border-white/25 text-white"
                   : "bg-white/[0.02] border-white/[0.08] text-zinc-400"
@@ -727,7 +727,7 @@ export default function MobileRadarTab({
         <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-medium text-white">{selectedStation.name}</div>
-            <p className="text-[11px] text-zinc-400 font-light mt-0.5 leading-snug">
+            <p className="text-[0.6875rem] text-zinc-400 font-light mt-0.5 leading-snug">
               {selectedStation.note}
             </p>
           </div>
@@ -735,7 +735,7 @@ export default function MobileRadarTab({
             <div className="text-sm font-mono font-semibold text-[#00F0FF] whitespace-nowrap tabular-nums">
               {speedMmYr.toFixed(1)} mm/yr
             </div>
-            <div className="text-[9.5px] font-mono text-zinc-400 mt-0.5 tabular-nums">
+            <div className="text-[0.59375rem] font-mono text-zinc-400 mt-0.5 tabular-nums">
               +{accumMicrons.toFixed(3)} μm live
             </div>
           </div>
@@ -743,7 +743,7 @@ export default function MobileRadarTab({
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-mono text-zinc-400">
+            <div className="flex items-center gap-1.5 text-[0.59375rem] font-mono text-zinc-400">
               <Radio className="w-3 h-3 text-[#00F0FF]" />
               <span>NISAR L-BAND</span>
             </div>
@@ -752,7 +752,7 @@ export default function MobileRadarTab({
             </div>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-mono text-zinc-400">
+            <div className="flex items-center gap-1.5 text-[0.59375rem] font-mono text-zinc-400">
               <Radio className="w-3 h-3 text-[#F59E0B]" />
               <span>SENTINEL-1C/D</span>
             </div>

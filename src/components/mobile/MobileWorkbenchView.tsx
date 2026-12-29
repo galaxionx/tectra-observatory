@@ -108,18 +108,19 @@ export default function MobileWorkbenchView({
   };
 
   return (
-    <div className="min-h-screen bg-[#030508] text-zinc-100 pb-32 px-3.5 pt-3 space-y-3.5">
+    <div className="min-h-screen bg-[#030508] text-zinc-100 pb-32 px-3.5 pt-3">
+      <div className="max-w-[460px] mx-auto space-y-3.5">
       {/* A. Compact Mobile Header & Scenario Bar */}
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <img
             src="/tectra-horizontal-dark.png"
             alt="TECTRA"
-            className="h-6 sm:h-7 w-auto object-contain shrink-0 pointer-events-none"
+            className="h-[1.625rem] w-auto object-contain shrink-0 pointer-events-none"
           />
 
           <span
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-mono whitespace-nowrap ${statusPill.borderClass} ${statusPill.bgClass}`}
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.625rem] font-mono whitespace-nowrap ${statusPill.borderClass} ${statusPill.bgClass}`}
           >
             <span
               aria-hidden="true"
@@ -152,7 +153,7 @@ export default function MobileWorkbenchView({
                   setPreset(item.id);
                   setSimSlipMm(item.id === "historical_2021" ? 28.4 : 0);
                 }}
-                className={`h-8 px-1.5 rounded-md text-[11px] font-mono transition-colors whitespace-nowrap ${
+                className={`h-8 px-1.5 rounded-md text-[0.6875rem] font-mono transition-colors whitespace-nowrap ${
                   active
                     ? "bg-white/[0.11] text-white font-medium"
                     : "text-zinc-400 hover:text-zinc-200"
@@ -167,7 +168,7 @@ export default function MobileWorkbenchView({
         {/* Conditional Compact Touch Slip Slider (0-35 mm) */}
         {preset === "simulate" && (
           <div className="rounded-xl border border-white/10 bg-zinc-950/80 px-3.5 py-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-mono">
+            <div className="flex items-center justify-between text-[0.6875rem] font-mono">
               <span className="text-zinc-400">Simulated Fault Slip</span>
               <span className="text-white font-semibold tabular-nums">
                 {Math.min(35, simSlipMm).toFixed(1)} mm
@@ -208,8 +209,8 @@ export default function MobileWorkbenchView({
                   : "text-zinc-400 active:bg-white/[0.04]"
               }`}
             >
-              <Icon className="w-[13px] h-[13px]" strokeWidth={isActive ? 2.2 : 1.75} />
-              <span className="text-[11px] font-medium leading-none">{label}</span>
+              <Icon className="w-[0.8125rem] h-[0.8125rem]" strokeWidth={isActive ? 2.2 : 1.75} />
+              <span className="text-[0.6875rem] font-medium leading-none">{label}</span>
               <span
                 aria-hidden="true"
                 className={`h-[2px] w-6 rounded-full mt-0.5 transition-opacity ${
@@ -274,6 +275,7 @@ export default function MobileWorkbenchView({
           }
         />
       )}
+      </div>
     </div>
   );
 }

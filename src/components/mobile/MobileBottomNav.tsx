@@ -34,7 +34,7 @@ export default function MobileBottomNav() {
         aria-label="Mobile Navigation"
         className="fixed bottom-3 inset-x-3 z-50 lg:hidden pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="rounded-2xl border border-white/12 bg-zinc-950/90 backdrop-blur-xl px-2 py-1.5 grid grid-cols-3 gap-1">
+        <div className="max-w-[460px] mx-auto rounded-2xl border border-white/12 bg-zinc-950/90 backdrop-blur-xl px-2 py-1.5 grid grid-cols-3 gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon, match }) => {
             const isActive = match(pathname);
             return (
@@ -48,7 +48,7 @@ export default function MobileBottomNav() {
                 }`}
               >
                 <Icon className="w-4 h-4" strokeWidth={isActive ? 2.2 : 1.75} />
-                <span className="text-[10.5px] font-medium tracking-tight leading-none">
+                <span className="text-[0.65625rem] font-medium tracking-tight leading-none">
                   {label}
                 </span>
                 <span

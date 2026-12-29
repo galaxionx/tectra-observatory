@@ -119,19 +119,19 @@ export default function MobileQuakesTab({
       {/* Compact 3-Column Horizontal Stat Strip */}
       <section className="rounded-2xl border border-white/10 bg-zinc-950/70 px-4 py-3 grid grid-cols-3 divide-x divide-white/[0.07] text-center">
         <div className="px-1">
-          <div className="text-[10px] font-mono text-zinc-500">48h</div>
+          <div className="text-[0.625rem] font-mono text-zinc-500">48h</div>
           <div className="text-lg font-mono font-semibold text-white mt-0.5 leading-none tabular-nums">
             {events48h}
           </div>
         </div>
         <div className="px-1">
-          <div className="text-[10px] font-mono text-zinc-500">{"<100 km"}</div>
+          <div className="text-[0.625rem] font-mono text-zinc-500">{"<100 km"}</div>
           <div className="text-lg font-mono font-semibold text-white mt-0.5 leading-none tabular-nums">
             {nearKopili}
           </div>
         </div>
         <div className="px-1">
-          <div className="text-[10px] font-mono text-zinc-500">14d Total</div>
+          <div className="text-[0.625rem] font-mono text-zinc-500">14d Total</div>
           <div className="text-lg font-mono font-semibold text-white mt-0.5 leading-none tabular-nums">
             {events14d}
           </div>
@@ -151,7 +151,7 @@ export default function MobileQuakesTab({
           }`}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+            <span className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
               FAULT STRESS
             </span>
             {activeDetail === "stress" ? (
@@ -163,7 +163,7 @@ export default function MobileQuakesTab({
           <div className={`mt-1.5 text-lg font-mono font-semibold leading-none ${faultStress.color}`}>
             {faultStress.label}
           </div>
-          <div className="mt-1 text-[10.5px] font-mono text-zinc-400 truncate">
+          <div className="mt-1 text-[0.65625rem] font-mono text-zinc-400 truncate">
             {stressTrend}
           </div>
         </button>
@@ -178,7 +178,7 @@ export default function MobileQuakesTab({
           }`}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+            <span className="text-[0.625rem] font-mono text-zinc-500 uppercase tracking-wider">
               FAULT PRESSURE
             </span>
             {activeDetail === "pressure" ? (
@@ -190,7 +190,7 @@ export default function MobileQuakesTab({
           <div className={`mt-1.5 text-lg font-mono font-semibold leading-none ${pressureTier.color}`}>
             {pressureTier.label}
           </div>
-          <div className="mt-1 text-[10.5px] font-mono text-zinc-400 truncate tabular-nums">
+          <div className="mt-1 text-[0.65625rem] font-mono text-zinc-400 truncate tabular-nums">
             {cleanDcfs > 0 ? `+${cleanDcfs.toFixed(1)}` : "0.0"} kPa · {peakNode}
           </div>
         </button>
@@ -198,7 +198,7 @@ export default function MobileQuakesTab({
 
       {/* Shared Full-Width Scientific Detail Drawer Below Symmetric 2x2 Grid */}
       {activeDetail === "stress" && (
-        <div className="rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-[11px] font-mono text-zinc-300 leading-relaxed">
+        <div className="rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-[0.6875rem] font-mono text-zinc-300 leading-relaxed">
           {bPlusDisplay !== null ? (
             <>
               van der Elst b+ = <span className="text-white">{bPlusDisplay.toFixed(2)}</span> · Δb+ ={" "}
@@ -214,7 +214,7 @@ export default function MobileQuakesTab({
       )}
 
       {activeDetail === "pressure" && (
-        <div className="rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-[11px] font-mono text-zinc-300 leading-relaxed">
+        <div className="rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-[0.6875rem] font-mono text-zinc-300 leading-relaxed">
           12-node peak ΔCFS ={" "}
           <span className="text-white">
             {cleanDcfs > 0 ? `+${cleanDcfs.toFixed(2)}` : "0.00"} kPa
@@ -251,12 +251,12 @@ export default function MobileQuakesTab({
           <div className="flex items-center gap-1.5 text-zinc-200">
             <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#00F0FF] shrink-0" />
             <span className="font-medium tabular-nums">{shallow25Count} Shallow</span>
-            <span className="text-[10.5px] font-mono text-zinc-500">≤ 25 km</span>
+            <span className="text-[0.65625rem] font-mono text-zinc-500">≤ 25 km</span>
           </div>
           <div className="flex items-center gap-1.5 text-zinc-300">
             <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#8B5CF6] shrink-0" />
             <span className="font-medium tabular-nums">{deep25Count} Deep slab</span>
-            <span className="text-[10.5px] font-mono text-zinc-500">&gt; 25 km</span>
+            <span className="text-[0.65625rem] font-mono text-zinc-500">&gt; 25 km</span>
           </div>
         </div>
       </section>
@@ -265,7 +265,7 @@ export default function MobileQuakesTab({
       <section className="rounded-2xl border border-white/10 bg-zinc-950/70 p-4 space-y-2.5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-medium text-white">Recent Tremors</h3>
-          <span className="text-[10.5px] font-mono text-zinc-400">
+          <span className="text-[0.65625rem] font-mono text-zinc-400">
             {recentEvents.length} logged
           </span>
         </div>
@@ -298,13 +298,13 @@ export default function MobileQuakesTab({
                     <div className="text-xs font-medium text-zinc-100 truncate">
                       {ev.place || "Assam–Meghalaya"}
                     </div>
-                    <div className="text-[10.5px] font-mono text-zinc-400 mt-0.5 truncate tabular-nums">
+                    <div className="text-[0.65625rem] font-mono text-zinc-400 mt-0.5 truncate tabular-nums">
                       {Math.round(ev.distKm)} km · {ev.depthKm.toFixed(0)} km deep ·{" "}
                       {formatSourceShort(ev.source)}
                     </div>
                   </div>
 
-                  <span className="shrink-0 text-[10px] font-mono text-zinc-500 whitespace-nowrap">
+                  <span className="shrink-0 text-[0.625rem] font-mono text-zinc-500 whitespace-nowrap">
                     {formatRelativeTime(ev.timeUtc, nowMs)}
                   </span>
                 </div>
@@ -315,7 +315,7 @@ export default function MobileQuakesTab({
               <button
                 type="button"
                 onClick={() => setShowAllEvents((v) => !v)}
-                className="w-full py-2 mt-1 rounded-xl border border-white/[0.08] bg-white/[0.025] text-[11px] font-mono text-zinc-300 active:bg-white/[0.06] transition-colors"
+                className="w-full py-2 mt-1 rounded-xl border border-white/[0.08] bg-white/[0.025] text-[0.6875rem] font-mono text-zinc-300 active:bg-white/[0.06] transition-colors"
               >
                 {showAllEvents ? "Show fewer" : `Show all ${recentEvents.length}`}
               </button>

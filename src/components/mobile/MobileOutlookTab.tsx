@@ -114,20 +114,18 @@ function MobileArcDial({
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-3 flex flex-col items-center text-center min-w-0">
       <div className="flex items-center justify-center gap-1.5 mb-1">
-        <span className="text-[10px] font-mono text-zinc-400 tracking-wide whitespace-nowrap">
+        <span className="text-[0.625rem] font-mono text-zinc-400 tracking-wide whitespace-nowrap">
           {horizonLabel}
         </span>
-        <span className="text-[10px] font-mono font-semibold text-zinc-100 bg-white/[0.07] border border-white/10 px-1.5 py-0.5 rounded whitespace-nowrap leading-none">
+        <span className="text-[0.625rem] font-mono font-semibold text-zinc-100 bg-white/[0.07] border border-white/10 px-1.5 py-0.5 rounded whitespace-nowrap leading-none">
           {magPill}
         </span>
       </div>
 
-      <div className="relative w-[114px] h-[94px] flex items-center justify-center">
+      <div className="relative w-[6.75rem] h-[5.6rem] flex items-center justify-center">
         <svg
-          width="114"
-          height="94"
           viewBox="0 0 114 94"
-          className="block w-[114px] h-[94px]"
+          className="block w-full h-full"
           aria-hidden="true"
         >
           <path
@@ -148,11 +146,11 @@ function MobileArcDial({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pt-1.5">
-          <span className="text-[18px] font-mono font-semibold text-white leading-none tabular-nums">
+          <span className="text-[1.125rem] font-mono font-semibold text-white leading-none tabular-nums">
             {clamped.toFixed(1)}%
           </span>
           <span
-            className="text-[8.5px] font-mono uppercase tracking-[0.06em] mt-1.5 leading-none whitespace-nowrap"
+            className="text-[0.53125rem] font-mono uppercase tracking-[0.06em] mt-1.5 leading-none whitespace-nowrap"
             style={{ color }}
           >
             {getTierLabel(clamped)}
@@ -161,13 +159,13 @@ function MobileArcDial({
       </div>
 
       <span
-        className="mt-0.5 px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold whitespace-nowrap leading-none"
+        className="mt-0.5 px-1.5 py-0.5 rounded border text-[0.5625rem] font-mono font-semibold whitespace-nowrap leading-none"
         style={badgeStyle}
       >
         {formatRatio(ratio)}
       </span>
 
-      <div className="mt-2 text-[11.5px] font-medium text-zinc-100 leading-tight truncate w-full">
+      <div className="mt-2 text-[0.71875rem] font-medium text-zinc-100 leading-tight truncate w-full">
         {title}
       </div>
     </div>
@@ -235,7 +233,7 @@ export default function MobileOutlookTab({
             Kopili Fault Status
           </h2>
           <span
-            className="px-2.5 py-1 rounded-full border text-[10px] font-mono font-semibold whitespace-nowrap leading-none"
+            className="px-2.5 py-1 rounded-full border text-[0.625rem] font-mono font-semibold whitespace-nowrap leading-none"
             style={{
               color: statusColor,
               borderColor: `${statusColor}55`,
@@ -248,7 +246,7 @@ export default function MobileOutlookTab({
 
         <div className="flex items-center gap-3.5">
           <span
-            className="text-[36px] font-mono font-semibold tracking-tight leading-none tabular-nums shrink-0"
+            className="text-[2.25rem] font-mono font-semibold tracking-tight leading-none tabular-nums shrink-0"
             style={{ color: statusColor }}
           >
             {riskPct.toFixed(1)}%
@@ -262,7 +260,7 @@ export default function MobileOutlookTab({
         <button
           type="button"
           onClick={() => setShowMethod((v) => !v)}
-          className="w-full flex items-center justify-between pt-2.5 border-t border-white/[0.07] text-[11px] font-mono text-zinc-400 active:text-white transition-colors"
+          className="w-full flex items-center justify-between pt-2.5 border-t border-white/[0.07] text-[0.6875rem] font-mono text-zinc-400 active:text-white transition-colors"
         >
           <span>Details &amp; sensors</span>
           {showMethod ? (
@@ -273,34 +271,34 @@ export default function MobileOutlookTab({
         </button>
 
         {showMethod && (
-          <div className="rounded-xl border border-white/[0.07] bg-black/40 p-3 space-y-2.5 text-[11px]">
+          <div className="rounded-xl border border-white/[0.07] bg-black/40 p-3 space-y-2.5 text-[0.6875rem]">
             <div className="grid grid-cols-3 gap-2 font-mono">
               <div>
-                <div className="text-[9.5px] text-zinc-500">NISAR L-Band</div>
+                <div className="text-[0.59375rem] text-zinc-500">NISAR L-Band</div>
                 <div className="text-white font-semibold mt-0.5 tabular-nums">
                   {nisarProb.toFixed(1)}%
                 </div>
               </div>
               <div>
-                <div className="text-[9.5px] text-zinc-500">Sentinel-1</div>
+                <div className="text-[0.59375rem] text-zinc-500">Sentinel-1</div>
                 <div className="text-white font-semibold mt-0.5 tabular-nums">
                   {s1Prob.toFixed(1)}%
                 </div>
               </div>
               <div>
-                <div className="text-[9.5px] text-zinc-500">Temporal GRU</div>
+                <div className="text-[0.59375rem] text-zinc-500">Temporal GRU</div>
                 <div className="text-white font-semibold mt-0.5 tabular-nums">
                   {gruProb.toFixed(1)}%
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] font-mono text-[10.5px] text-zinc-300">
+            <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] font-mono text-[0.65625rem] text-zinc-300">
               <span>Est. calm: ~{ttfDays.toFixed(1)}d</span>
               <span>Confidence: {confidence.toFixed(0)}%</span>
             </div>
 
-            <div className="font-mono text-[10px] text-zinc-400 leading-relaxed">
+            <div className="font-mono text-[0.625rem] text-zinc-400 leading-relaxed">
               Weights · NISAR {sensorAttribution.nisarLband.toFixed(1)}% · Sentinel {sensorAttribution.sentinelCband.toFixed(1)}% · GRU {sensorAttribution.temporalHead.toFixed(1)}%
             </div>
           </div>
@@ -310,14 +308,14 @@ export default function MobileOutlookTab({
       {/* 2x2 Probability-Coded Radial Dial Grid */}
       <section className="rounded-2xl border border-white/10 bg-zinc-950/80 backdrop-blur-md p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-medium text-white tracking-tight">
+          <h2 className="text-[0.9375rem] sm:text-base font-medium text-white tracking-tight whitespace-nowrap">
             Regional Quake Odds
           </h2>
 
           <button
             type="button"
             onClick={() => setShowAccuracy((v) => !v)}
-            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-white/10 bg-white/[0.04] text-[10px] font-mono text-zinc-300 active:bg-white/[0.08]"
+            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-white/10 bg-white/[0.04] text-[0.625rem] font-mono text-zinc-300 active:bg-white/[0.08]"
           >
             <ShieldCheck className="w-3 h-3 text-[#00F0FF]" />
             <span>
@@ -329,7 +327,7 @@ export default function MobileOutlookTab({
         </div>
 
         {showAccuracy && (
-          <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3 text-[11px] text-zinc-300 font-light leading-relaxed">
+          <div className="rounded-xl border border-white/[0.08] bg-black/40 p-3 text-[0.6875rem] text-zinc-300 font-light leading-relaxed">
             Live ETAS-i v1.2 forecasts are logged automatically and scored against incoming NCS-India, EMSC, and USGS catalogs across rolling 24h and 7d windows. Blind 2024–2026 CSEP validation confirmed positive skill before launch.
           </div>
         )}

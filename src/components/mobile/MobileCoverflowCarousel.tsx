@@ -46,6 +46,25 @@ export default function MobileCoverflowCarousel({
   } | null>(null);
 
   const [selected, setSelected] = useState(0);
+  const [cardSize, setCardSize] = useState(220);
+
+  useIsoLayoutEffect(() => {
+    const computeSize = () => {
+      const vw = window.innerWidth;
+      const wScale = Math.min(Math.max(vw / 400, 0.9), 1.075);
+      const next = Math.round(240 * wScale);
+      widthRef.current = next;
+      setCardSize(next);
+    };
+
+    computeSize();
+    window.addEventListener("resize", computeSize, { passive: true });
+    window.visualViewport?.addEventListener("resize", computeSize);
+    return () => {
+      window.removeEventListener("resize", computeSize);
+      window.visualViewport?.removeEventListener("resize", computeSize);
+    };
+  }, []);
 
   const indexAt = useCallback(
     (pos: number) => ((Math.round(pos) % count) + count) % count,
@@ -170,7 +189,7 @@ export default function MobileCoverflowCarousel({
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [paint]);
+  }, [paint, cardSize]);
 
   useEffect(() => {
     return () => {
@@ -190,9 +209,9 @@ export default function MobileCoverflowCarousel({
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          className="overflow-hidden py-5 cursor-grab active:cursor-grabbing"
+          className="overflow-hidden py-3 cursor-grab active:cursor-grabbing"
           style={{
-            perspective: `${Math.round(236 * PERSPECTIVE)}px`,
+            perspective: `${Math.round(cardSize * PERSPECTIVE)}px`,
             touchAction: "pan-y",
             maskImage:
               "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)",
@@ -202,7 +221,7 @@ export default function MobileCoverflowCarousel({
         >
           <div
             className="relative"
-            style={{ height: "236px", transformStyle: "preserve-3d" }}
+            style={{ height: `${cardSize + 24}px`, transformStyle: "preserve-3d" }}
           >
             {slides.map((slide, index) => {
               const isSelected = index === selected;
@@ -213,7 +232,8 @@ export default function MobileCoverflowCarousel({
                     cardRefs.current[index] = node;
                   }}
                   onClick={() => goTo(index)}
-                  className={`absolute left-1/2 top-0 w-[236px] h-[236px] overflow-hidden rounded-2xl border bg-zinc-950/90 will-change-transform transition-colors duration-300 ${
+                  style={{ width: `${cardSize}px`, height: `${cardSize}px` }}
+                  className={`absolute left-1/2 top-3 overflow-hidden rounded-2xl border bg-zinc-950/90 will-change-transform transition-colors duration-300 ${
                     isSelected ? "border-[#00F0FF]/55" : "border-white/10"
                   }`}
                 >
@@ -228,7 +248,7 @@ export default function MobileCoverflowCarousel({
                     <p className="text-sm font-semibold text-white tracking-tight leading-snug">
                       {slide.title}
                     </p>
-                    <p className="text-[10px] font-mono text-zinc-300 truncate mt-0.5">
+                    <p className="text-[0.625rem] font-mono text-zinc-300 truncate mt-0.5">
                       {slide.subtitle}
                     </p>
                   </div>
@@ -275,12 +295,12 @@ export default function MobileCoverflowCarousel({
 
       {/* Synchronized Active Capability Spec Card */}
       {active && (
-        <section className="mx-4 mt-4 rounded-2xl border border-white/10 bg-zinc-950/80 backdrop-blur-md p-4 space-y-3">
+        <section className="mx-4 mt-3 rounded-2xl border border-white/10 bg-zinc-950/80 backdrop-blur-md p-3.5 space-y-2.5">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-white tracking-tight">
               {active.title}
             </h2>
-            <p className="text-[11px] font-mono text-[#00F0FF]">
+            <p className="text-[0.6875rem] font-mono text-[#00F0FF]">
               {active.subtitle}
             </p>
             <p className="text-xs text-zinc-300 font-light leading-relaxed pt-1">
@@ -294,10 +314,10 @@ export default function MobileCoverflowCarousel({
                 key={row.label}
                 className="rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2 space-y-0.5"
               >
-                <div className="text-[9.5px] font-mono uppercase tracking-wider text-zinc-500">
+                <div className="text-[0.59375rem] font-mono uppercase tracking-wider text-zinc-500">
                   {row.label}
                 </div>
-                <div className="text-[11px] font-mono font-semibold text-white leading-tight">
+                <div className="text-[0.6875rem] font-mono font-semibold text-white leading-tight">
                   {row.value}
                 </div>
               </div>
